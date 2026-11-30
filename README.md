@@ -73,6 +73,23 @@ server. `npm start` needs Python 3. If your computer uses the name `python3`, ru
 `python3 -m http.server 8000 --bind 127.0.0.1` instead. Only your own computer can
 open this address.
 
+### Publish it on GitHub Pages
+
+`.github/workflows/pages.yml` publishes the website when a change to the website,
+rules, models, or this workflow is pushed to `main`. It copies only `index.html`,
+`web/`, the rule files, and the model files. It does not publish the corpus, labels,
+or logs on the website, **but everyone can still see every file that is pushed to
+this public repository**.
+
+The repository owner must do this once:
+
+1. Open **Settings > Pages**. Set **Source** to **GitHub Actions**.
+2. Open **Actions > Publish website**. Select **Run workflow**, and run it on `main`.
+
+Then open <https://kosp5551-del.github.io/AI-/>. It is free while the repository is
+public, and no custom domain is needed. If the repository becomes private, the
+workflow does not run. Do not add paid runners or services.
+
 ### Result views
 
 | View | What it shows | Direct link |

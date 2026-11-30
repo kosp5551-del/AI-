@@ -135,6 +135,29 @@ test("the page code does not store messages or insert them as HTML", () => {
   assert.match(readWeb("app.js"), /fetch\(path, \{ cache: "no-cache" \}\)/);
 });
 
+test("only the files the page needs are published", () => {
+  const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.deepEqual(workflow.match(/^ +cp .+$/gm).map((line) => line.trim()), [
+    "cp index.html _site/",
+    "cp -R web _site/",
+    "cp rules/rules_v*.json _site/rules/",
+    "cp models/model_v*.json _site/models/",
+  ]);
+  assert.match(workflow, /^ +path: _site$/m);
+  // It uses no secrets, and it does not run in a private repository or on a paid runner.
+  assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(workflow, /github\.event\.repository\.private == false/);
+  assert.deepEqual(workflow.match(/runs-on: .+/g), ["runs-on: ubuntu-latest"]);
+  for (const [, version] of workflow.matchAll(/uses: [^@\s]+@(\S+)/g)) {
+    assert.match(version, /^[0-9a-f]{40}$/);
+  }
+
+  const start = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  assert.match(start, /http-equiv="refresh" content="0; url=web\/"/);
+  assert.doesNotMatch(start, /<script|(?:https?:)?\/\/[a-z0-9]/i);
+  assert.ok(fs.existsSync(path.join(ROOT, `models/model_${config.model_version}.json`)));
+});
+
 test("every category in the rules has a color and underline style", () => {
   const css = readWeb("styles.css");
   const lines = Object.keys(ruleset.categories).map((category) => {

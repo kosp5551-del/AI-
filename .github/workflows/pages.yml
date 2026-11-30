@@ -1,0 +1,51 @@
+# Publish only the files the website needs to GitHub Pages.
+# In the repository, set Settings > Pages > Source to "GitHub Actions".
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - web/**
+      - rules/**
+      - models/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # This is free only for public repositories, so do nothing in a private one.
+    if: ${{ github.event.repository.private == false && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Each action uses a fixed commit, so a changed tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copy the website files
+        run: |
+          mkdir -p _site/rules _site/models
+          cp index.html _site/
+          cp -R web _site/
+          cp rules/rules_v*.json _site/rules/
+          cp models/model_v*.json _site/models/
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
