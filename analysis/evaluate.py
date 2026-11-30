@@ -8,11 +8,13 @@
 Run analysis/run_rules.py first. For rule version vX, this script writes:
 - outputs/metrics_vX.json  all metrics, without message text
 - outputs/report_vX.md     the same metrics as tables
+- outputs/counts_vX.md     totals for checking the metrics by hand
 - outputs/errors_vX.md     each error, with its text and the rules that fired
 
-Files for the final set end in "_final". The final metrics and report contain
-totals only. The final errors file shows messages, so do not use it to change
-the rules.
+The counts file never includes message text, IDs, subtypes, or results for single
+messages. Files for the final set end in "_final". The final metrics, report, and
+counts contain totals only. The final errors file shows messages, so do not use it
+to change the rules.
 """
 
 import argparse
@@ -50,6 +52,8 @@ METRIC_NAMES = {
     "recall": "Recall",
     "uncertain_rate": "Uncertain rate",
 }
+DATASET_NAMES = {"dev": "development set", "final": "final set"}
+GROUP_NAMES = {"human": "Human-human", "Rules": "Human-rules", "LLM": "Human-LLM"}
 
 
 # --- Load saved results ------------------------------------------------------
@@ -145,11 +149,27 @@ def id_list(ids):
     return ", ".join(inline_code(message_id) for message_id in ids) or "none"
 
 
+def metrics_table(result):
+    return table(
+        ["Metric", "Value"],
+        [[name, with_counts(result[key])] for key, name in METRIC_NAMES.items()],
+    )
+
+
+def confusion_table(result):
+    return table(
+        ["Gold label", *(f"Predicted {name}" for name in PREDICTIONS)],
+        [
+            [label, *(result["confusion_matrix"][label][name] for name in PREDICTIONS)]
+            for label in GOLD_LABELS
+        ],
+    )
+
+
 def agreement_tables(results, counts_total):
     first = next(iter(results.values()))
     raters = list(first["positives"])
     groups = list(first["groups"])
-    group_names = {"human": "Human-human", "Rules": "Human-rules", "LLM": "Human-LLM"}
 
     def summary(group):
         pairs = len(group["pairs"])
@@ -171,7 +191,7 @@ def agreement_tables(results, counts_total):
         ),
         "## Mean Cohen's kappa",
         table(
-            ["Label", *(group_names[group] for group in groups)],
+            ["Label", *(GROUP_NAMES[group] for group in groups)],
             [
                 [label, *(summary(result["groups"][group]) for group in groups)]
                 for label, result in results.items()
@@ -183,7 +203,7 @@ def agreement_tables(results, counts_total):
         "read it together with label frequency and percent agreement.",
         "## Mean percent agreement",
         table(
-            ["Label", *(group_names[group] for group in groups)],
+            ["Label", *(GROUP_NAMES[group] for group in groups)],
             [
                 [label, *(number(result["groups"][group]["mean_agreement"]) for group in groups)]
                 for label, result in results.items()
@@ -237,27 +257,17 @@ def comparison_section(comparison, current):
 def build_report(data):
     result = data["classification"]
     gold = data["gold_counts"]
-    dataset = "development set" if data["dataset"] == "dev" else "final set"
     parts = [
-        f"# Evaluation of rules {data['rules_version']} ({dataset})",
+        f"# Evaluation of rules {data['rules_version']} ({DATASET_NAMES[data['dataset']]})",
         f"{data['messages']} messages: {gold['scam']} scam and {gold['legit']} legit. "
         "This file was created by `analysis/evaluate.py`. Do not edit it by hand.",
         "## Scam or legit",
-        table(
-            ["Metric", "Value"],
-            [[name, with_counts(result[key])] for key, name in METRIC_NAMES.items()],
-        ),
+        metrics_table(result),
         "Low counts as legit. Medium and High count as scam. `Uncertain` counts as wrong "
         "for accuracy and as a miss for recall. It is not a scam prediction, so it is not "
         "part of precision.",
         "## Confusion matrix",
-        table(
-            ["Gold label", *(f"Predicted {name}" for name in PREDICTIONS)],
-            [
-                [label, *(result["confusion_matrix"][label][name] for name in PREDICTIONS)]
-                for label in GOLD_LABELS
-            ],
-        ),
+        confusion_table(result),
         "## Results by subtype",
         table(
             ["Gold label", "Subtype", "Total", "Correct", "Wrong", "Uncertain"],
@@ -269,6 +279,68 @@ def build_report(data):
     parts += agreement_tables(data["agreement"], data["messages"])
     if data["llm_version"]:
         parts.append(f"LLM labels: prompt {data['llm_version']}.")
+    return "\n\n".join(parts) + "\n"
+
+
+def build_counts(data):
+    """Build the totals that someone else can use to check the metrics by hand.
+
+    Use totals only here. Do not add message text, IDs, subtypes, or the
+    comparison section, which can list IDs.
+    """
+    version = data["rules_version"]
+    results = data["agreement"]
+    parts = [
+        f"# Counts for checking rules {version} ({DATASET_NAMES[data['dataset']]})",
+        f"{data['messages']} messages. This file was created by `analysis/evaluate.py`. "
+        "Do not edit it by hand.",
+        "This file has totals only. It does not include message text, message IDs, "
+        "subtypes, or results for single messages. A 0 means that the count is zero.",
+        "To check the results independently, calculate the values from parts 1 and 2 "
+        "before you look at part 3.",
+        f"## Part 1. Confusion matrix for rules {version}",
+        confusion_table(data["classification"]),
+        "- Accuracy = (scam predicted as scam + legit predicted as legit) / all messages\n"
+        "- Precision = scam predicted as scam / all messages predicted as scam\n"
+        "- Recall = scam predicted as scam / all scam messages, including uncertain\n"
+        "- Uncertain rate = all uncertain messages / all messages",
+    ]
+    if data["llm_version"]:
+        parts.append(
+            f"The LLM (prompt {data['llm_version']}) gives linguistic labels only. It does "
+            "not predict scam or legit, so it has no confusion matrix."
+        )
+    parts += [
+        "## Part 2. Counts for Cohen's kappa",
+        "The kappa type is Cohen's kappa, calculated separately for each label and each "
+        "pair of raters. Fleiss' kappa is not used.",
+        "The first digit is the label from the first rater in the pair, and the second "
+        "digit is the label from the second rater. For the pair A-B, `01` means that A "
+        "gave 0 and B gave 1.",
+        "- n = `00` + `01` + `10` + `11`\n"
+        "- Observed agreement = (`00` + `11`) / n\n"
+        "- Expected agreement = ((`00` + `01`) x (`00` + `10`) + "
+        "(`10` + `11`) x (`01` + `11`)) / (n x n)\n"
+        "- Kappa = (observed - expected) / (1 - expected)\n"
+        "- If expected agreement is 1, kappa is undefined (`n/a`). Leave it out of the mean.",
+    ]
+    for group in next(iter(results.values()))["groups"]:
+        rows = [
+            [label, pair, *values["counts"].values()]
+            for label, result in results.items()
+            for pair, values in result["groups"][group]["pairs"].items()
+        ]
+        parts += [
+            f"### {GROUP_NAMES[group]}",
+            table(["Label", "Pair", "00", "01", "10", "11"], rows),
+        ]
+    parts += [
+        "## Part 3. Values calculated by the script",
+        "Compare these values with your own. If they differ, record the reason in `logs/`.",
+        metrics_table(data["classification"]),
+        *(part.replace("## ", "### ", 1) if part.startswith("## ") else part
+          for part in agreement_tables(results, data["messages"])),
+    ]
     return "\n\n".join(parts) + "\n"
 
 
@@ -297,9 +369,8 @@ def build_error_report(version, dataset, messages, predicted, saved):
             lambda gold, prediction: prediction == "uncertain",
         ),
     )
-    name = "development set" if dataset == "dev" else "final set"
     parts = [
-        f"# Errors for rules {version} ({name})",
+        f"# Errors for rules {version} ({DATASET_NAMES[dataset]})",
         "This file was created by `analysis/evaluate.py`. Do not edit it by hand. "
         "Do not open any links shown in the messages.",
     ]
@@ -375,6 +446,7 @@ def evaluate(root, version, dataset="dev", compare=None, llm=None):
     }
     write_json(output_path(root, "metrics", version, dataset), data)
     write_text(output_path(root, "report", version, dataset, "md"), build_report(data))
+    write_text(output_path(root, "counts", version, dataset, "md"), build_counts(data))
     write_text(
         output_path(root, "errors", version, dataset, "md"),
         build_error_report(version, dataset, messages, predicted, saved),
@@ -396,7 +468,12 @@ def main(argv=None):
         return 1
     for key, name in METRIC_NAMES.items():
         print(f"{name}: {with_counts(data['classification'][key])}")
-    for kind, extension in (("metrics", "json"), ("report", "md"), ("errors", "md")):
+    for kind, extension in (
+        ("metrics", "json"),
+        ("report", "md"),
+        ("counts", "md"),
+        ("errors", "md"),
+    ):
         path = output_path(ROOT, kind, args.version, args.dataset, extension)
         print(f"Saved outputs/{path.name}")
     return 0

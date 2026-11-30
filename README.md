@@ -308,7 +308,27 @@ After M5, add `--llm v1` to `evaluate.py` to include LLM labels made with prompt
 | `rules_vX.json` | Result for each message, with fingerprints of the rules, engine, and messages |
 | `metrics_vX.json` | All metrics, without message text |
 | `report_vX.md` | Metrics, confusion matrix, subtypes, version changes, label frequency, and agreement |
+| `counts_vX.md` | Totals for checking the metrics by hand |
 | `errors_vX.md` | False positives, false negatives, and uncertain results, with the rules that fired |
+
+### Check the metrics by hand
+
+After each evaluation, send **only `outputs/counts_vX.md`** to annotator C. It has:
+
+1. The six cells of the confusion matrix
+2. The `00`, `01`, `10`, and `11` counts for each label and pair of raters. For the
+   pair A-B, `01` means that A gave 0 and B gave 1.
+3. The script's own values
+
+C should calculate the values from parts 1 and 2 before looking at part 3. Record the
+result of the check in `logs/`. If any values differ, find out why and record the
+reason.
+
+The file has no message text, message IDs, subtypes, or results for single messages.
+Do not send the development `report_vX.md` for this check, because it has subtypes
+and can list message IDs when it compares versions. Each rule version has its own
+counts file. The LLM gives linguistic labels only, so it has kappa counts but no
+confusion matrix.
 
 ### Agreement
 
@@ -363,8 +383,9 @@ To compare versions on the final set, run every version with the same options be
 you look at any results. Then add `--compare v1` to `evaluate.py`.
 
 The script stops if a final message has the same id or text as a development
-message. It never replaces saved final results. The final metrics and report show
-totals only. `rules_vX_final.json` and `errors_vX_final.md` contain results for
+message. It never replaces saved final results. The final metrics, report, and counts
+show totals only. Use `counts_vX_final.md` to check the final metrics by hand.
+`rules_vX_final.json` and `errors_vX_final.md` contain results for
 single messages, so **do not use them to change the rules or show them to B's or C's
 AI tools**.
 

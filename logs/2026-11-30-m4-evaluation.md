@@ -77,3 +77,32 @@ and final results are kept as they were.
 
 Not verified: results on real data, real LLM labels (M5), and computers other than
 the Windows laptop used for development.
+
+## 6. Addition: counts for checking the metrics by hand
+
+- **Request:** In a message that A shared with the AI, C asked for totals to check
+  the metrics: the six cells of the confusion matrix, and either Fleiss' kappa
+  counts or the `00`, `01`, `10`, and `11` counts for each label and pair of raters.
+  C asked the team not to send message text, message IDs, or labels or predictions
+  for single messages.
+- **What was missing:** The scripts already saved the confusion matrix, but not the
+  four counts for each pair.
+- **AI proposal:** Save the four counts and create a separate file,
+  `outputs/counts_vX.md`, that has totals only. The development report is not
+  suitable, because it has subtypes and can list message IDs. The script's own
+  values come last, so that C can calculate the values first.
+- **Human decision:** A asked the AI to add this before the first evaluation.
+- **Kappa type:** Cohen's kappa for each pair. Fleiss' kappa is not used, so its
+  counts are not included.
+- **LLM:** The LLM gives linguistic labels only, so it has no confusion matrix.
+- **Verification:** Six new tests were added. All 42 Python tests and 49 Node tests
+  pass. One test calculates kappa for all 60 combinations of label and pair, using
+  only the counts and a separate formula. All 60 results matched the script,
+  including undefined values. Other tests check that the counts file has no message
+  text, IDs, or subtypes, even when versions are compared, and that the final counts
+  file has no message text or IDs.
+- **Test error found and fixed:** One new test first failed because it counted the
+  two table headers as data (62 rows instead of 60). The counts file was correct, so
+  only the test was changed.
+
+Not verified: C's check with real results. There is no real data yet.

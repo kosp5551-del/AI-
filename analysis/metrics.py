@@ -83,6 +83,14 @@ def cohen_kappa(first, second):
     return (n * agreed - expected) / (n * n - expected)
 
 
+def pair_counts(first, second):
+    """Count each pair of labels. "01" means the first rater gave 0 and the second gave 1."""
+    counts = dict.fromkeys(("00", "01", "10", "11"), 0)
+    for a, b in zip(first, second, strict=True):
+        counts[f"{a}{b}"] += 1
+    return counts
+
+
 def _mean(values):
     return sum(values) / len(values) if values else None
 
@@ -113,6 +121,7 @@ def agreement(humans, systems, ids, labels):
             for first, second in pairs:
                 matching = sum(a == b for a, b in zip(values[first], values[second]))
                 details[f"{first}-{second}"] = {
+                    "counts": pair_counts(values[first], values[second]),
                     "kappa": cohen_kappa(values[first], values[second]),
                     "agreement": ratio(matching, len(ids))["value"],
                 }

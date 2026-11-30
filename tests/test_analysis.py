@@ -9,6 +9,7 @@ team's corpus or labels.
 
 import csv
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -34,6 +35,7 @@ from metrics import (  # noqa: E402
     classification,
     cohen_kappa,
     compare_predictions,
+    pair_counts,
 )
 from run_rules import run_rules  # noqa: E402
 
@@ -62,6 +64,49 @@ class KappaTest(unittest.TestCase):
     def test_different_lengths_are_rejected(self):
         with self.assertRaises(ValueError):
             cohen_kappa([1], [1, 0])
+
+
+def kappa_from_counts(counts):
+    """Calculate kappa from the four counts, using the formula in counts_vX.md.
+
+    This does not use cohen_kappa, so it checks that function independently.
+    """
+    n = sum(counts.values())
+    observed = (counts["00"] + counts["11"]) / n
+    expected = (
+        (counts["00"] + counts["01"]) * (counts["00"] + counts["10"])
+        + (counts["10"] + counts["11"]) * (counts["01"] + counts["11"])
+    ) / (n * n)
+    return None if expected == 1 else (observed - expected) / (1 - expected)
+
+
+class PairCountsTest(unittest.TestCase):
+    def test_first_digit_is_the_first_rater(self):
+        first = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+        second = [0, 0, 0, 0, 1, 1, 0, 1, 1, 1]
+        self.assertEqual(pair_counts(first, second), {"00": 4, "01": 2, "10": 1, "11": 3})
+        self.assertEqual(pair_counts(second, first), {"00": 4, "01": 1, "10": 2, "11": 3})
+
+    def test_zero_counts_are_kept(self):
+        self.assertEqual(pair_counts([0, 0], [0, 0]), {"00": 2, "01": 0, "10": 0, "11": 0})
+
+    def test_different_lengths_are_rejected(self):
+        with self.assertRaises(ValueError):
+            pair_counts([1], [1, 0])
+
+    def test_kappa_can_be_calculated_from_the_counts(self):
+        # These are the counts from the textbook example above.
+        counts = {"00": 15, "01": 10, "10": 5, "11": 20}
+        self.assertAlmostEqual(kappa_from_counts(counts), 0.4)
+        for first, second in (
+            ([1, 0, 1, 0, 0], [1, 1, 0, 0, 0]),
+            ([1, 0], [0, 1]),
+            ([0, 0, 0, 0], [0, 0, 0, 1]),
+        ):
+            self.assertAlmostEqual(
+                kappa_from_counts(pair_counts(first, second)), cohen_kappa(first, second)
+            )
+        self.assertIsNone(kappa_from_counts(pair_counts([0, 0], [0, 0])))
 
 
 class ClassificationTest(unittest.TestCase):
@@ -416,6 +461,70 @@ class PipelineTest(ProjectCase):
         self.assertIn("- Became correct: `T5`", report)
         self.assert_error("two different", evaluate, self.root, "v1", compare="v1")
 
+    def test_counts_file_has_everything_needed_to_check_the_metrics(self):
+        marks = {"A": {"T4", "T5"}, "B": {"T4"}, "C": {"T4", "T5"}}
+        for annotator, marked in marks.items():
+            rows = [
+                [row[0], int(row[0] in marked), *[0] * (len(self.labels) - 1)]
+                for row in self.MESSAGES
+            ]
+            self.save_labels(annotator, rows)
+        run_rules(self.root, "v1")
+        data = evaluate(self.root, "v1")
+        content = self.output("counts_v1.md").read_text(encoding="utf-8")
+        counts_part, script_part = content.split("## Part 3.")
+
+        # Part 1 has the six cells of the confusion matrix, including zeros.
+        self.assertIn("| scam | 1 | 1 | 0 |", counts_part)
+        self.assertIn("| legit | 1 | 1 | 1 |", counts_part)
+
+        # Part 2 has one row for each label and pair: 10 labels x 6 pairs.
+        # The header cells 00, 01, 10, and 11 are also digits, so keep only label rows.
+        rows = [
+            row
+            for row in re.findall(
+                r"^\| (\w+) \| ([\w-]+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|$",
+                counts_part,
+                flags=re.M,
+            )
+            if row[0] in self.labels
+        ]
+        self.assertEqual(len(rows), len(self.labels) * 6)
+        self.assertEqual(len({(label, pair) for label, pair, *_ in rows}), len(rows))
+        # A marked T4 and T5, and B marked only T4.
+        self.assertIn(("directive", "A-B", "3", "0", "1", "1"), rows)
+        self.assertIn(("directive", "B-Rules", "3", "1", "0", "1"), rows)
+
+        # Kappa calculated from each row matches the script's value.
+        for label, pair, *cells in rows:
+            counts = dict(zip(("00", "01", "10", "11"), map(int, cells)))
+            self.assertEqual(sum(counts.values()), len(self.MESSAGES))
+            group = "Rules" if pair.endswith("-Rules") else "human"
+            saved = data["agreement"][label]["groups"][group]["pairs"][pair]
+            self.assertEqual(saved["counts"], counts)
+            expected = kappa_from_counts(counts)
+            if expected is None:
+                self.assertIsNone(saved["kappa"], (label, pair))
+            else:
+                self.assertAlmostEqual(saved["kappa"], expected, msg=f"{label} {pair}")
+
+        # The script's own values are only in Part 3.
+        self.assertIn("| Accuracy | 0.400 (2/5) |", script_part)
+        self.assertNotIn("0.400", counts_part)
+        self.assertNotIn("LLM", content)
+
+    def test_counts_file_never_shows_single_messages(self):
+        run_rules(self.root, "v1")
+        self.save_v2()
+        run_rules(self.root, "v2")
+        evaluate(self.root, "v2", compare="v1")
+        # The development report lists IDs in a comparison. The counts file must not.
+        self.assertIn("`T5`", self.output("report_v2.md").read_text(encoding="utf-8"))
+        content = self.output("counts_v2.md").read_text(encoding="utf-8")
+        for message_id, text, _, _, subtype in self.MESSAGES:
+            for hidden in (message_id, text, subtype):
+                self.assertNotIn(hidden, content)
+
     def test_comparison_reports_an_engine_change(self):
         run_rules(self.root, "v1")
         self.change_engine()
@@ -438,6 +547,9 @@ class PipelineTest(ProjectCase):
         self.assertEqual(list(groups), ["human", "Rules", "LLM"])
         self.assertIsNone(groups["LLM"]["mean_kappa"])
         self.assertIn("Human-LLM", self.output("report_v1.md").read_text(encoding="utf-8"))
+        counts = self.output("counts_v1.md").read_text(encoding="utf-8")
+        self.assertIn("| directive | A-LLM | 5 | 0 | 0 | 0 |", counts)
+        self.assertIn("it has no confusion matrix", counts)
 
         write_json(path, {**saved, "messages_sha256": "old"})
         self.assert_error("The messages changed", evaluate, self.root, "v1", llm="v1")
@@ -501,7 +613,7 @@ class FinalSetTest(ProjectCase):
         self.run_final("v2")
         comparison = evaluate(self.root, "v2", "final", compare="v1")["comparison"]
         self.assertEqual(comparison["newly_incorrect_count"], 1)
-        for name in ("metrics_v2_final.json", "report_v2_final.md"):
+        for name in ("metrics_v2_final.json", "report_v2_final.md", "counts_v2_final.md"):
             content = self.output(name).read_text(encoding="utf-8")
             for hidden in ("F1", "F2", "Tap [link]", "Good morning"):
                 self.assertNotIn(hidden, content, name)
