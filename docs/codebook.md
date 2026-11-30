@@ -74,37 +74,47 @@ full scam messages.
 
 ### `urgency`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: Temporal pressure on the reader to act soon.
+- Include: Deadlines ("within 24 hours"), immediacy adverbs ("immediately",
+  "now"), and urgency markers ("Urgent:", "Final notice").
+- Exclude: Time information not tied to pressure to act ("your appointment is
+  tomorrow").
 - Difficult cases: TODO
 
 ### `authority`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: The sender claims to be, or to act for, an institution or an
+  official role.
+- Include: Named institutions as the sender, and official trappings without a
+  name ("security department", "case number").
+- Exclude: Institutions mentioned in another role ("pay with your card").
 - Difficult cases: TODO
 
 ### `fear`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: Content that mentions a negative event or risk affecting the
+  reader (loss, suspension, legal action, penalty, fraud).
+- Include: Any such mention, in any form ("suspicious login detected").
+  Conditional structure is not required; that is `threat`.
+- Exclude: General safety advice ("never share your code").
 - Difficult cases: TODO
 
 ### `reward`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: Content that offers the reader a gain.
+- Include: Prizes, discounts, free items, refunds, or money owed ("a refund is
+  pending"), including in legitimate promotions.
+- Exclude: Routine service updates ("your delivery is on its way"); see
+  `status_claim`.
 - Difficult cases: TODO
 
 ### `familiarity`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: The sender implies a personal relationship with the reader
+  without establishing it.
+- Include: Kinship terms, endearments, and claims of prior contact or shared
+  context ("it's me", "new number").
+- Exclude: Informal tone or emoji alone.
 - Difficult cases: A kinship term, endearment ("Mom", "dear"), or unexplained
   intimacy counts as `familiarity`. The recipient's personal name counts as
   `protective`, not `familiarity`. Decide from the text only, because the real
@@ -137,6 +147,7 @@ full scam messages.
 - Should the label files get a notes column for unsure cases? (Format change: A)
 - The rule engine treats "no action demanded" as absence of other rules. Human
   annotators use only an explicit statement. Should the engine match this? (A)
+- Should informal tone or emoji be a `style_register` sub-feature?
 
 Resolved by B (pending team confirmation):
 - Overlapping labels: mark all that apply.
