@@ -1,1 +1,2 @@
-# Python dependencies will be added in M4.
+# The M4 scripts use only the Python standard library, so there is nothing to install.
+# The optional LLM comparison (M5) may add a package here.

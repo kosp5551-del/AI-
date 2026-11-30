@@ -10,6 +10,7 @@
   "scripts": {
     "start": "python -m http.server 8000 --bind 127.0.0.1",
     "test": "node --test",
+    "test:analysis": "python -m unittest discover -s tests",
     "build:examples": "node analysis/build_examples.js"
   }
 }

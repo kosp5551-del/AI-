@@ -21,7 +21,9 @@ rule file, and only report metrics produced by the evaluation scripts.
 
 ## Entry template
 
-Copy this template for each new rule version.
+Copy this template for each new rule version. Copy the metrics table and the lists
+of changed messages from `outputs/report_vX.md`, made with
+`python analysis/evaluate.py vX --compare vY`.
 
 ### rules_vX (YYYY-MM-DD)
 
@@ -30,6 +32,8 @@ Copy this template for each new rule version.
 - **Rules that fired:** rule ID(s), or "none"
 - **Linguistic reason:** why the previous rules failed
 - **Rule change:** rule ID(s) and what changed
+- **Messages that became correct:** development corpus ID(s), or "none"
+- **Messages that stopped being correct:** development corpus ID(s), or "none"
 - **Approved by:** annotator B (date)
 
 | Metric (development set) | Before | After |

@@ -7,9 +7,9 @@ level, highlighted phrases, the linguistic concept behind each highlight, a
 plain-English explanation, and one safe action. Every decision can be traced to an
 explicit linguistic rule, not a black-box score.
 
-> **Status: M3 (website).** The website works with draft rules. The rules have not
-> been evaluated on any corpus, and there are no corpus examples yet.
-> See [Milestones](#milestones).
+> **Status: M4 (evaluation scripts).** The website and evaluation scripts work. The
+> rules are still a draft. There is no real corpus yet, so there are no evaluation
+> results. See [Milestones](#milestones).
 
 ## Scope and safety
 
@@ -45,9 +45,9 @@ must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.m
 | `data/corpus.csv` | Development corpus (currently placeholders only) |
 | `data/labels/` | Independent human labels, one file per annotator |
 | `prompts/` | Versioned prompts for the optional LLM comparison |
-| `outputs/` | Saved rule-engine and LLM results |
-| `analysis/` | Example builder (Node) and, from M4, Python evaluation scripts |
-| `tests/` | Unit tests |
+| `outputs/` | Saved rule-engine results, LLM results, and evaluation reports |
+| `analysis/` | Python evaluation scripts, with Node scripts for the rule engine and website examples |
+| `tests/` | Tests for the engine, website, and evaluation scripts |
 | `docs/` | Codebook and, from M6, the rule table |
 | `logs/` | Short notes on key decisions made with AI |
 | `CHANGELOG.md` | Rule changes with before/after metrics |
@@ -126,9 +126,13 @@ website and the evaluation scripts use the same logic.
 
 ```
 npm test
+npm run test:analysis
 ```
 
-This needs Node 20 or later. There is nothing to install.
+The first command tests the engine and website. The second tests the evaluation
+scripts. They need Node 20 or later and Python 3.10 or later. There are no packages
+to install. If your computer uses the name `python3`, replace the second command
+with `python3 -m unittest discover -s tests`.
 
 ### How the risk level is calculated
 
@@ -197,8 +201,11 @@ After every edit, run `npm test`. The tests check that the file is valid, that e
 `example` matches, and that each `counterexample` does not. Error messages name the
 rule that needs attention.
 
-`rules_v1.json` is a draft until annotator B has reviewed it. Once a rule file has
-been used in an evaluation, do not change it; copy it to a new version instead.
+`rules_v1.json` is a draft until annotator B has reviewed it. After approving it,
+change its `status` to something like `"approved by annotator B (2026-12-05)"`. The
+evaluation scripts do not run draft rules. Once a rule file has been used in an
+evaluation, do not change it, including its `status`; copy it to a new version
+instead.
 
 ## Data format
 
@@ -216,7 +223,10 @@ Replace all three `PLACEHOLDER` rows with real examples. Placeholder rows are no
 data and must never be included in evaluation results.
 
 Each file in `data/labels/` has an `id` column and one column per label. Use `1`
-if the feature is present and `0` if it is absent.
+if the feature is present and `0` if it is absent. Every message needs a row in all
+three files, with no empty cells.
+
+Save every file as UTF-8. In Excel, choose **CSV UTF-8 (Comma delimited)**.
 
 ## Evaluation protocol
 
@@ -237,8 +247,112 @@ if the feature is present and `0` if it is absent.
 6. **Label frequency is reported with kappa,** because kappa can be unstable for
    rare labels.
 
-**Known limitation:** Annotator C collects the final set and knows its gold labels,
-so C's annotation of that set is not fully blind.
+**Known limitations:**
+
+- Annotator C collects the final set and knows its gold labels, so C's annotation
+  of that set is not fully blind.
+- Annotator A saw the draft rules before labeling. The same applies to anyone else
+  who reviews the rules before labeling, so their labels may be closer to the rules.
+
+## Run the evaluation
+
+The scripts use only Python's standard library. They run the same JavaScript engine
+as the website. The reasons for their design are in the
+[M4 log](logs/2026-11-30-m4-evaluation.md).
+
+### Development set
+
+Before you start, all three label files must be complete and annotator B must have
+approved the rules. Run these commands in the project folder:
+
+```
+python analysis/run_rules.py v1
+python analysis/evaluate.py v1
+```
+
+To improve the rules, copy `rules_v1.json` to `rules_v2.json` and change `version`
+to `"v2"` and `status` to `"draft"`. Make the changes, run `npm test`, and ask
+annotator B to approve them. Then compare the two versions:
+
+```
+python analysis/run_rules.py v2
+python analysis/evaluate.py v2 --compare v1
+```
+
+Copy the before/after table from `outputs/report_v2.md` to
+[CHANGELOG.md](CHANGELOG.md). Look at all four metrics and the messages that stopped
+being correct. Accuracy can stay the same while recall falls.
+
+After M5, add `--llm v1` to `evaluate.py` to include LLM labels made with prompt v1.
+
+| File in `outputs/` | Contents |
+|---|---|
+| `rules_vX.json` | Result for each message, with fingerprints of the rules, engine, and messages |
+| `metrics_vX.json` | All metrics, without message text |
+| `report_vX.md` | Metrics, confusion matrix, subtypes, version changes, label frequency, and agreement |
+| `errors_vX.md` | False positives, false negatives, and uncertain results, with the rules that fired |
+
+### Agreement
+
+Cohen's kappa is calculated separately for each label:
+
+| Comparison | Pairs |
+|---|---|
+| Human-human | A-B, A-C, B-C |
+| Human-rules | A-Rules, B-Rules, C-Rules |
+| Human-LLM | A-LLM, B-LLM, C-LLM |
+
+The report shows each pair and the mean for each comparison. Labels are not combined
+by majority vote, because that would hide disagreement between people. If both
+raters give every message the same label, kappa is undefined. The report shows
+`n/a`, leaves that pair out of the mean, and says how many pairs were included.
+
+### Safeguards
+
+| The scripts stop if | What to do |
+|---|---|
+| A label is missing or is not `0` or `1` | Ask that annotator to finish. The message does not show any label values. |
+| The rules are a draft | Ask annotator B to review them |
+| The rules changed after they were evaluated | Restore the file and save the changes as a new version |
+| Development messages or the engine changed | Add `--rerun` to `run_rules.py`, then run `evaluate.py` again |
+| Two messages have the same id or text | Correct or remove the duplicate |
+
+Correcting a gold label or subtype does not need a new rule run. Run `evaluate.py`
+again, and record the correction and the reason in `logs/`. Do not change a gold
+label just because the rules got it wrong.
+
+These checks prevent mistakes, but they cannot stop someone from going around them.
+They also cannot check that people labeled without AI or that `--frozen` is true.
+
+### Final set
+
+1. Freeze the rules and the LLM prompt, if you use one. Do not change them after
+   this step.
+2. Annotator C shares `final_corpus.csv` with A and B outside the repository. All
+   three annotators label the messages independently.
+3. After everyone has finished, put the files on the computer that will run the
+   evaluation:
+   - `data/final_corpus.csv`
+   - `data/labels/final_annotator_A.csv`, and the same for B and C
+4. Run the final evaluation, replacing `v2` with the frozen version:
+
+   ```
+   python analysis/run_rules.py v2 --set final --frozen
+   python analysis/evaluate.py v2 --set final
+   ```
+
+To compare versions on the final set, run every version with the same options before
+you look at any results. Then add `--compare v1` to `evaluate.py`.
+
+The script stops if a final message has the same id or text as a development
+message. It never replaces saved final results. The final metrics and report show
+totals only. `rules_vX_final.json` and `errors_vX_final.md` contain results for
+single messages, so **do not use them to change the rules or show them to B's or C's
+AI tools**.
+
+Git ignores the final data files in step 3, but not the final results in `outputs/`.
+The results can contain message text, so agree as a team before you commit them. If
+you publish the final data after the evaluation, add its files with `git add -f`.
 
 ## Versioning
 
@@ -251,6 +365,6 @@ Never overwrite a released rule file. Copy it to a new version
 - [x] M1: Scaffold, README, `.gitignore`
 - [x] M2: Rule engine, `rules_v1.json`, unit tests
 - [x] M3: Web UI with warning card and mode toggle
-- [ ] M4: Evaluation scripts
+- [x] M4: Evaluation scripts
 - [ ] M5: LLM comparison (optional)
 - [ ] M6: `docs/rules.md`
