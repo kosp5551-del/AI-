@@ -17,6 +17,17 @@ ANNOTATORS = ("A", "B", "C")
 GOLD_LABELS = ("scam", "legit")
 CORPUS_COLUMNS = ["id", "text", "source", "gold_label", "subtype"]
 
+# These patterns cannot find names, street addresses, or every type of number.
+PERSONAL_DATA = {
+    "email address": re.compile(r"[\w.+-]+@[\w-]+\.\w"),
+    "phone-like number": re.compile(r"(?<![\w.])\+?\(?\d(?:[\s().-]*\d){8,}(?!\w)"),
+    "web address": re.compile(
+        r"https?://|\bwww\.|\b[\w-]+\."
+        r"(?:com|net|org|info|co|uk|us|gov|ly|me|io|top|xyz|site|online|app)\b",
+        re.IGNORECASE,
+    ),
+}
+
 
 class DataError(Exception):
     """A problem that the team can fix, with a readable message."""
@@ -152,6 +163,12 @@ def load_ruleset(root, version):
     return ruleset
 
 
+def label_names(root):
+    """Return the labels used by the website's rule version, in order."""
+    version = read_json(root / "web" / "config.json")["rules_version"]
+    return list(load_ruleset(root, version)["labels"])
+
+
 def _is_placeholder(row):
     return row["id"].startswith("PLACEHOLDER") or row["text"].startswith("PLACEHOLDER")
 
@@ -160,13 +177,16 @@ def _same_text_key(text):
     return " ".join(text.split()).casefold()
 
 
-def _read_messages(path):
+def read_messages(path):
+    """Read and check a corpus file. Placeholder rows are skipped."""
     messages = []
     ids = set()
     texts = {}
     for number, row in enumerate(read_csv(path, CORPUS_COLUMNS), start=1):
         if _is_placeholder(row):
             continue
+        # Git can change line endings, so use one kind for matching and hashes.
+        row["text"] = row["text"].replace("\r\n", "\n")
         for column in CORPUS_COLUMNS:
             if not row[column].strip():
                 raise DataError(f'{path.name}: record {number} has no "{column}".')
@@ -186,29 +206,46 @@ def _read_messages(path):
     return messages
 
 
+def check_no_overlap(root, messages):
+    """Stop if final messages are also in the development set used to improve rules."""
+    dev = read_messages(corpus_path(root, "dev"))
+    dev_ids = {row["id"] for row in dev}
+    dev_texts = {_same_text_key(row["text"]) for row in dev}
+    shared = [
+        row["id"]
+        for row in messages
+        if row["id"] in dev_ids or _same_text_key(row["text"]) in dev_texts
+    ]
+    if shared:
+        raise DataError(
+            "These final messages share an id or text with the development set: "
+            + ", ".join(shared)
+        )
+
+
 def load_corpus(root, dataset):
     """Return the real messages in one dataset. Placeholder rows are skipped."""
     path = corpus_path(root, dataset)
-    messages = _read_messages(path)
+    messages = read_messages(path)
     if not messages:
         raise DataError(f"{path.name} has no real messages yet.")
-
     if dataset == "final":
-        # Rules were improved on the development set, so the sets must not overlap.
-        dev = _read_messages(corpus_path(root, "dev"))
-        dev_ids = {row["id"] for row in dev}
-        dev_texts = {_same_text_key(row["text"]) for row in dev}
-        shared = [
-            row["id"]
-            for row in messages
-            if row["id"] in dev_ids or _same_text_key(row["text"]) in dev_texts
-        ]
-        if shared:
-            raise DataError(
-                "These final messages share an id or text with the development set: "
-                + ", ".join(shared)
-            )
+        check_no_overlap(root, messages)
     return messages
+
+
+def check_personal_data(messages):
+    problems = []
+    for row in messages:
+        found = [name for name, pattern in PERSONAL_DATA.items() if pattern.search(row["text"])]
+        if found:
+            problems.append(f"{row['id']}: {', '.join(found)}")
+    if problems:
+        raise DataError(
+            "These messages may have personal data or a real link. Hide it, such as by "
+            "using [link]. If every match is harmless, check each message yourself and "
+            "add --checked-by-hand.\n- " + "\n- ".join(problems)
+        )
 
 
 def load_labels(root, dataset, messages, labels):

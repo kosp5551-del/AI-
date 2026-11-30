@@ -26,11 +26,12 @@ from common import (
     DATASETS,
     ROOT,
     DataError,
+    check_personal_data,
     digest,
+    label_names,
     load_corpus,
     load_labels,
     load_prompt,
-    load_ruleset,
     messages_digest,
     output_path,
     read_json,
@@ -40,17 +41,6 @@ from common import (
 
 BATCH_SIZE = 10
 METHOD = "by hand in a chat, without an API"
-
-# These patterns cannot find names, street addresses, or every type of number.
-PERSONAL_DATA = {
-    "email address": re.compile(r"[\w.+-]+@[\w-]+\.\w"),
-    "phone-like number": re.compile(r"(?<![\w.])\+?\(?\d(?:[\s().-]*\d){8,}(?!\w)"),
-    "web address": re.compile(
-        r"https?://|\bwww\.|\b[\w-]+\."
-        r"(?:com|net|org|info|co|uk|us|gov|ly|me|io|top|xyz|site|online|app)\b",
-        re.IGNORECASE,
-    ),
-}
 
 BATCH_TEMPLATE = """\
 {prompt}
@@ -74,11 +64,6 @@ Use the number 1 if the feature is present and 0 if it is absent. Use this struc
 
 
 # --- Batches -----------------------------------------------------------------
-
-
-def label_names(root):
-    version = read_json(root / "web" / "config.json")["rules_version"]
-    return list(load_ruleset(root, version)["labels"])
 
 
 def check_prompt(prompt, version, labels):
@@ -123,20 +108,6 @@ def build_batches(messages, prompt, labels):
 
 def batches_digest(batches):
     return digest([batch["text"] for batch in batches])
-
-
-def check_personal_data(messages):
-    problems = []
-    for row in messages:
-        found = [name for name, pattern in PERSONAL_DATA.items() if pattern.search(row["text"])]
-        if found:
-            problems.append(f"{row['id']}: {', '.join(found)}")
-    if problems:
-        raise DataError(
-            "These messages may have personal data or a real link. Hide it, such as by "
-            "using [link]. If every match is harmless, check each message yourself and "
-            "add --checked-by-hand.\n- " + "\n- ".join(problems)
-        )
 
 
 def work_folder(root, version, dataset):

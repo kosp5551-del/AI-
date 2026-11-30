@@ -240,8 +240,10 @@ instead.
 | `gold_label` | `scam` or `legit` |
 | `subtype` | e.g., `legit_urgent`, `scam_subtle`, `scam_typical` |
 
-Replace all three `PLACEHOLDER` rows with real examples. Placeholder rows are not
-data and must never be included in evaluation results.
+**Do not add real messages to this file, or push them to any branch, until all three
+annotators have finished labeling.** The gold labels, sources, and subtypes could give
+away the answers. Follow [Blind labeling](#blind-labeling) instead. It replaces the
+three `PLACEHOLDER` rows, which are not data and are never evaluated.
 
 Each file in `data/labels/` has an `id` column and one column per label. Use `1`
 if the feature is present and `0` if it is absent. Every message needs a row in all
@@ -251,16 +253,17 @@ Save every file as UTF-8. In Excel, choose **CSV UTF-8 (Comma delimited)**.
 
 ## Evaluation protocol
 
-1. **Labeling is independent.** All three annotators label without AI. Until
+1. **Labeling is independent and as blind as possible.** All three annotators label
+   without AI. The labeling sheets have no gold labels, sources, or subtypes. Until
    everyone has finished, nobody looks at another annotator's labels or at rule or
-   LLM results for those messages. Commit the completed label files only after all
+   LLM results for those messages. Commit the corpus and label files only after all
    three annotators have finished.
 2. **Original labels do not change.** Discuss disagreements after calculating
    kappa, without editing the original labels.
 3. **The final evaluation set stays outside this repository.** Annotator C keeps it
    until the rules and LLM prompt are frozen. It must not be shown to annotators A
    or B, or to any AI tool, before then. After the freeze, all three annotators
-   label it independently before the final evaluation is run.
+   label it independently with blind sheets before the final evaluation is run.
 4. **Risk levels map to labels as follows:** Low = `legit`; Medium and High = `scam`.
 5. **`Uncertain` is reported separately.** It counts as incorrect for accuracy. For
    a real scam, it also counts as a miss for recall. Precision includes only
@@ -270,10 +273,68 @@ Save every file as UTF-8. In Excel, choose **CSV UTF-8 (Comma delimited)**.
 
 **Known limitations:**
 
-- Annotator C collects the final set and knows its gold labels, so C's annotation
-  of that set is not fully blind.
+- Annotator C manages the gold labels for both sets, so C's annotation is not fully
+  blind. Anyone else who collects examples may also know the answers to those
+  examples.
 - Annotator A saw the draft rules before labeling. The same applies to anyone else
   who reviews the rules before labeling, so their labels may be closer to the rules.
+
+## Blind labeling
+
+`analysis/labeling.py` makes labeling sheets that do not show the answers. The
+reasons for its design are in the
+[blind labeling log](logs/2026-11-30-blind-labeling.md). Everyone needs Python 3.10 or
+later and the latest `main` branch. Follow these steps for the development set:
+
+1. **Before you start:** The team confirms the codebook and merges it into `main`. It
+   must not have any TODOs left.
+2. **Annotator C** makes a folder **outside this repository** and puts the full
+   `corpus.csv` in it, with all five columns. C hides personal data and real links,
+   fills in `gold_label` and `subtype` without AI, and runs:
+
+   ```
+   python analysis/labeling.py make "FOLDER"
+   ```
+
+   This makes `labeling_A.csv`, `labeling_B.csv`, and `labeling_C.csv`. C gives A and
+   B **only their own sheet**, tells them how many messages it has, and keeps
+   `corpus.csv` private.
+3. **Each annotator** saves their sheet outside the repository and fills in every label
+   with `0` or `1`, without AI. Sorting the rows is fine, but do not change the IDs,
+   text, or columns. In Excel, save the file as **CSV UTF-8 (Comma delimited)**. Then
+   check that it is complete:
+
+   ```
+   python analysis/labeling.py check "labeling_B.csv"
+   ```
+
+   Use the full path to your own sheet. The result shows counts only, not label
+   values. Tell the team only that you have finished.
+4. **After all three have finished,** B and C send their sheets to A, and C also sends
+   `corpus.csv`. Share them privately, not through GitHub. A puts all four files in one
+   folder outside the repository and runs:
+
+   ```
+   python analysis/labeling.py combine "FOLDER"
+   ```
+
+   This writes `data/corpus.csv` and the three files in `data/labels/`. They can now
+   be committed together.
+
+What the sheets hide and check:
+
+- They have only a temporary ID, the message text, and empty label columns. They hide
+  the original IDs, because an ID such as `S001` can give away the answer.
+- Each person gets a different order that does not depend on the gold labels.
+- After the sheets are made, **do not change any message or original ID**. The sheets
+  could no longer be combined. A gold label or subtype can still be corrected.
+- If a message starts with `=`, `+`, `-`, or `@`, the sheet shows `'` before it. This
+  stops Excel from reading it as a formula. The corpus keeps the original text.
+- `make` stops if it finds a possible email address, phone number, or web address. It
+  cannot find names or street addresses, so check every message yourself. If every
+  match is harmless, add `--checked-by-hand`.
+- `combine` changes nothing unless all three sheets are complete, and it never replaces
+  real data that is already in the repository.
 
 ## Run the evaluation
 
@@ -283,7 +344,7 @@ as the website. The reasons for their design are in the
 
 ### Development set
 
-Before you start, all three label files must be complete and annotator B must have
+Before you start, finish [Blind labeling](#blind-labeling). Annotator B must also have
 approved the rules. Run these commands in the project folder:
 
 ```
@@ -300,8 +361,8 @@ python analysis/run_rules.py v2
 python analysis/evaluate.py v2 --compare v1
 ```
 
-Copy the before/after table from `outputs/report_v2.md` to
-[CHANGELOG.md](CHANGELOG.md). Look at all four metrics and the messages that stopped
+After [the check by hand](#check-the-metrics-by-hand), copy the before/after table
+from `outputs/report_v2.md` to [CHANGELOG.md](CHANGELOG.md). Look at all four metrics and the messages that stopped
 being correct. Accuracy can stay the same while recall falls.
 
 To include LLM labels made with prompt v1, follow [LLM comparison](#llm-comparison),
@@ -313,26 +374,34 @@ then add `--llm v1` to `evaluate.py`.
 | `rules_vX.json` | Result for each message, with fingerprints of the rules, engine, and messages |
 | `metrics_vX.json` | All metrics, without message text |
 | `report_vX.md` | Metrics, confusion matrix, subtypes, version changes, label frequency, and agreement |
-| `counts_vX.md` | Totals for checking the metrics by hand |
+| `counts_vX.md` | Totals for calculating the metrics by hand (parts 1 and 2) |
+| `answers_vX.md` | The script's values, to compare after that calculation (part 3) |
 | `errors_vX.md` | False positives, false negatives, and uncertain results, with the rules that fired |
 
 ### Check the metrics by hand
 
-After each evaluation, send **only `outputs/counts_vX.md`** to annotator C. It has:
+Annotator C calculates the metrics before seeing the script's values. Follow this
+order after each evaluation:
 
-1. The six cells of the confusion matrix
-2. The `00`, `01`, `10`, and `11` counts for each label and pair of raters. For the
-   pair A-B, `01` means that A gave 0 and B gave 1.
-3. The script's own values
+1. A sends C **only `outputs/counts_vX.md`**. Part 1 has the six cells of the
+   confusion matrix. Part 2 has the `00`, `01`, `10`, and `11` counts for each label
+   and pair of raters. For the pair A-B, `01` means that A gave 0 and B gave 1.
+2. C calculates all four metrics, kappa for each pair, and the mean kappa for each
+   label and comparison. C sends these values to A.
+3. A records C's values in `logs/` and commits that log **before** sending the
+   answers. C's first values must not be changed after this.
+4. A sends C `outputs/answers_vX.md` (part 3), and C compares the values.
+5. Record the result in `logs/`, whether or not the values match. If any differ, find
+   out why and record the reason.
 
-C should calculate the values from parts 1 and 2 before looking at part 3. Record the
-result of the check in `logs/`. If any values differ, find out why and record the
-reason.
+**Until step 3 is finished, do not push anything from `outputs/` or share any metric.**
+C could see the answers on GitHub or in the group chat. Adding results to
+`CHANGELOG.md` must also wait.
 
-The file has no message text, message IDs, subtypes, or results for single messages.
-Do not send the development `report_vX.md` for this check, because it has subtypes
-and can list message IDs when it compares versions. Each rule version has its own
-counts file. The LLM gives linguistic labels only, so it has kappa counts but no
+The counts and answers files have no message text, message IDs, subtypes, or results
+for single messages. Do not send the development `report_vX.md` for this check. It has
+the script's values and subtypes, and it can list message IDs when it compares
+versions. Each rule version has its own counts and answers files. The LLM gives linguistic labels only, so it has kappa counts but no
 confusion matrix.
 
 ### Agreement
@@ -371,12 +440,22 @@ They also cannot check that people labeled without AI or that `--frozen` is true
 
 1. Freeze the rules and the LLM prompt, if you use one. Do not change them after
    this step.
-2. Annotator C shares `final_corpus.csv` with A and B outside the repository. All
-   three annotators label the messages independently.
-3. After everyone has finished, put the files on the computer that will run the
-   evaluation:
-   - `data/final_corpus.csv`
-   - `data/labels/final_annotator_A.csv`, and the same for B and C
+2. Follow the steps in [Blind labeling](#blind-labeling) with a **new folder** outside
+   the repository. Put the full final set in it as `corpus.csv`. C needs the latest
+   `main` branch with the development set, so the script can check for overlap:
+
+   ```
+   python analysis/labeling.py make "FINAL FOLDER" --set final --frozen
+   ```
+
+3. After everyone has finished and shared their files privately, A runs:
+
+   ```
+   python analysis/labeling.py combine "FINAL FOLDER" --set final
+   ```
+
+   This writes `data/final_corpus.csv` and three `data/labels/final_annotator_X.csv`
+   files on A's computer.
 4. Run the final evaluation, replacing `v2` with the frozen version:
 
    ```
@@ -388,9 +467,10 @@ To compare versions on the final set, run every version with the same options be
 you look at any results. Then add `--compare v1` to `evaluate.py`.
 
 The script stops if a final message has the same id or text as a development
-message. It never replaces saved final results. The final metrics, report, and counts
-show totals only. Use `counts_vX_final.md` to check the final metrics by hand.
-`rules_vX_final.json` and `errors_vX_final.md` contain results for
+message. It never replaces saved final results. The final metrics, report, counts, and
+answers show totals only. Follow the same order to
+[check the metrics by hand](#check-the-metrics-by-hand), using `counts_vX_final.md`
+first and `answers_vX_final.md` last. `rules_vX_final.json` and `errors_vX_final.md` contain results for
 single messages, so **do not use them to change the rules or show them to B's or C's
 AI tools**.
 

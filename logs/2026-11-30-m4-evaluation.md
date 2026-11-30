@@ -106,3 +106,21 @@ the Windows laptop used for development.
   only the test was changed.
 
 Not verified: C's check with real results. There is no real data yet.
+
+## 7. Change: separate files for the counts and the answers
+
+- **Request:** In another message that A shared with the AI, C asked for only parts 1
+  and 2 first. C would send the calculated values before receiving part 3.
+- **Problem:** All three parts were in `counts_vX.md`, so part 3 could be sent by
+  mistake.
+- **AI proposal:** Keep parts 1 and 2 in `counts_vX.md`, and move part 3 to
+  `answers_vX.md`. Commit C's values before sending the answers. Until then, do not
+  push any output or share any metric.
+- **Human decision:** A asked the AI to split the file.
+- **Human reason:** TODO (A to add)
+- **Verification:** Tests check that the counts file has no calculated metric, kappa,
+  or label frequency table. They also check that neither file has message text, IDs,
+  or subtypes, even when versions are compared.
+
+Not verified: the new order with real results. The scripts cannot stop someone from
+sharing or pushing the answers too early.

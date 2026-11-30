@@ -480,8 +480,8 @@ class PipelineTest(ProjectCase):
             self.save_labels(annotator, rows)
         run_rules(self.root, "v1")
         data = evaluate(self.root, "v1")
-        content = self.output("counts_v1.md").read_text(encoding="utf-8")
-        counts_part, script_part = content.split("## Part 3.")
+        counts_part = self.output("counts_v1.md").read_text(encoding="utf-8")
+        script_part = self.output("answers_v1.md").read_text(encoding="utf-8")
 
         # Part 1 has the six cells of the confusion matrix, including zeros.
         self.assertIn("| scam | 1 | 1 | 0 |", counts_part)
@@ -517,22 +517,31 @@ class PipelineTest(ProjectCase):
             else:
                 self.assertAlmostEqual(saved["kappa"], expected, msg=f"{label} {pair}")
 
-        # The script's own values are only in Part 3.
+        # The script's own values are only in the answers file. The counts file has
+        # no metric, kappa, or label frequency, so it cannot give away the answers.
         self.assertIn("| Accuracy | 0.400 (2/5) |", script_part)
-        self.assertNotIn("0.400", counts_part)
-        self.assertNotIn("LLM", content)
+        self.assertIn("| directive | 0.697 | 0.848 |", script_part)
+        self.assertIn("## Part 3.", script_part)
+        self.assertNotIn("## Part 3.", counts_part)
+        self.assertNotRegex(counts_part, r"\d\.\d")
+        for heading in ("Label frequency", "Mean Cohen's kappa", "Mean percent agreement"):
+            self.assertIn(heading, script_part)
+            self.assertNotIn(heading, counts_part)
+        for text in (counts_part, script_part):
+            self.assertNotIn("LLM", text)
 
-    def test_counts_file_never_shows_single_messages(self):
+    def test_counts_and_answers_never_show_single_messages(self):
         run_rules(self.root, "v1")
         self.save_v2()
         run_rules(self.root, "v2")
         evaluate(self.root, "v2", compare="v1")
-        # The development report lists IDs in a comparison. The counts file must not.
+        # The development report lists IDs in a comparison. These files must not.
         self.assertIn("`T5`", self.output("report_v2.md").read_text(encoding="utf-8"))
-        content = self.output("counts_v2.md").read_text(encoding="utf-8")
-        for message_id, text, _, _, subtype in self.MESSAGES:
-            for hidden in (message_id, text, subtype):
-                self.assertNotIn(hidden, content)
+        for name in ("counts_v2.md", "answers_v2.md"):
+            content = self.output(name).read_text(encoding="utf-8")
+            for message_id, text, _, _, subtype in self.MESSAGES:
+                for hidden in (message_id, text, subtype):
+                    self.assertNotIn(hidden, content, name)
 
     def test_comparison_reports_an_engine_change(self):
         run_rules(self.root, "v1")
@@ -646,7 +655,12 @@ class FinalSetTest(ProjectCase):
         self.run_final("v2")
         comparison = evaluate(self.root, "v2", "final", compare="v1")["comparison"]
         self.assertEqual(comparison["newly_incorrect_count"], 1)
-        for name in ("metrics_v2_final.json", "report_v2_final.md", "counts_v2_final.md"):
+        for name in (
+            "metrics_v2_final.json",
+            "report_v2_final.md",
+            "counts_v2_final.md",
+            "answers_v2_final.md",
+        ):
             content = self.output(name).read_text(encoding="utf-8")
             for hidden in ("F1", "F2", "Tap [link]", "Good morning"):
                 self.assertNotIn(hidden, content, name)

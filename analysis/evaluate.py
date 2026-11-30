@@ -8,13 +8,15 @@
 Run analysis/run_rules.py first. For rule version vX, this script writes:
 - outputs/metrics_vX.json  all metrics, without message text
 - outputs/report_vX.md     the same metrics as tables
-- outputs/counts_vX.md     totals for checking the metrics by hand
+- outputs/counts_vX.md     totals for calculating the metrics by hand
+- outputs/answers_vX.md    the script's values, to compare after that calculation
 - outputs/errors_vX.md     each error, with its text and the rules that fired
 
-The counts file never includes message text, IDs, subtypes, or results for single
-messages. Files for the final set end in "_final". The final metrics, report, and
-counts contain totals only. The final errors file shows messages, so do not use it
-to change the rules.
+The counts and answers files never include message text, IDs, subtypes, or results
+for single messages. Do not share or push any output until the person checking the
+metrics has sent their own values. Files for the final set end in "_final". The final
+metrics, report, counts, and answers contain totals only. The final errors file shows
+messages, so do not use it to change the rules.
 """
 
 import argparse
@@ -305,10 +307,10 @@ def build_report(data):
 
 
 def build_counts(data):
-    """Build the totals that someone else can use to check the metrics by hand.
+    """Build the totals that someone else can use to calculate the metrics by hand.
 
-    Use totals only here. Do not add message text, IDs, subtypes, or the
-    comparison section, which can list IDs.
+    Use totals only here. Do not add message text, IDs, subtypes, the comparison
+    section (it can list IDs), or any value that the checker should calculate.
     """
     version = data["rules_version"]
     results = data["agreement"]
@@ -318,8 +320,9 @@ def build_counts(data):
         "Do not edit it by hand.",
         "This file has totals only. It does not include message text, message IDs, "
         "subtypes, or results for single messages. A 0 means that the count is zero.",
-        "To check the results independently, calculate the values from parts 1 and 2 "
-        "before you look at part 3.",
+        "Calculate the values from parts 1 and 2, and send them to A. After that, A will "
+        "send you the answers file (part 3), which has the script's values. Do not look "
+        "at any other evaluation output before then.",
         f"## Part 1. Confusion matrix for rules {version}",
         confusion_table(data["classification"]),
         "- Accuracy = (scam predicted as scam + legit predicted as legit) / all messages\n"
@@ -344,7 +347,11 @@ def build_counts(data):
         "- Expected agreement = ((`00` + `01`) x (`00` + `10`) + "
         "(`10` + `11`) x (`01` + `11`)) / (n x n)\n"
         "- Kappa = (observed - expected) / (1 - expected)\n"
-        "- If expected agreement is 1, kappa is undefined (`n/a`). Leave it out of the mean.",
+        "- If expected agreement is 1, kappa is undefined (`n/a`). Leave it out of the "
+        "mean.\n"
+        "- For each label and comparison below, also calculate the mean of the defined "
+        "kappa values, and write how many pairs it includes.\n"
+        "- Round to three decimal places only at the end.",
     ]
     for group in next(iter(results.values()))["groups"]:
         rows = [
@@ -356,12 +363,29 @@ def build_counts(data):
             f"### {GROUP_NAMES[group]}",
             table(["Label", "Pair", "00", "01", "10", "11"], rows),
         ]
-    parts += [
+    return "\n\n".join(parts) + "\n"
+
+
+def build_answers(data):
+    """Build the script's values, for comparison after the hand calculation.
+
+    Like the counts file, this file must have totals only.
+    """
+    version = data["rules_version"]
+    parts = [
+        f"# Answers for checking rules {version} ({DATASET_NAMES[data['dataset']]})",
+        "**Do not open or share this file until the person checking the metrics has sent "
+        "their own values and A has recorded them.**",
+        f"{data['messages']} messages. This file was created by `analysis/evaluate.py`. "
+        "Do not edit it by hand.",
+        "This file has totals only. It does not include message text, message IDs, "
+        "subtypes, or results for single messages.",
         "## Part 3. Values calculated by the script",
-        "Compare these values with your own. If they differ, record the reason in `logs/`.",
+        "Compare these values with the hand calculation. Do not change the values that "
+        "were sent first. Record the result in `logs/`, whether or not the values match. "
+        "If any differ, find out why and record the reason.",
         metrics_table(data["classification"]),
-        *(part.replace("## ", "### ", 1) if part.startswith("## ") else part
-          for part in agreement_tables(results, data["messages"])),
+        *agreement_tables(data["agreement"], data["messages"]),
     ]
     return "\n\n".join(parts) + "\n"
 
@@ -473,6 +497,7 @@ def evaluate(root, version, dataset="dev", compare=None, llm=None):
     write_json(output_path(root, "metrics", version, dataset), data)
     write_text(output_path(root, "report", version, dataset, "md"), build_report(data))
     write_text(output_path(root, "counts", version, dataset, "md"), build_counts(data))
+    write_text(output_path(root, "answers", version, dataset, "md"), build_answers(data))
     write_text(
         output_path(root, "errors", version, dataset, "md"),
         build_error_report(version, dataset, messages, predicted, saved),
@@ -498,6 +523,7 @@ def main(argv=None):
         ("metrics", "json"),
         ("report", "md"),
         ("counts", "md"),
+        ("answers", "md"),
         ("errors", "md"),
     ):
         path = output_path(ROOT, kind, args.version, args.dataset, extension)
