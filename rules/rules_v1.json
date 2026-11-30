@@ -17,12 +17,12 @@
     "threat": { "name": "Threat", "category": "speech_acts" },
     "status_claim": { "name": "Status claim", "category": "speech_acts" },
     "urgency": { "name": "Urgency", "category": "persuasion" },
-    "authority": { "name": "Authority / impersonation", "category": "persuasion" },
+    "authority": { "name": "Authority / impersonation", "short": "Authority", "category": "persuasion" },
     "fear": { "name": "Fear", "category": "persuasion" },
-    "reward": { "name": "Reward / lure", "category": "persuasion" },
+    "reward": { "name": "Reward / lure", "short": "Reward", "category": "persuasion" },
     "familiarity": { "name": "Familiarity", "category": "persuasion" },
-    "style_register": { "name": "Style and register", "category": "style_register" },
-    "protective": { "name": "Protective feature", "category": "protective" }
+    "style_register": { "name": "Style and register", "short": "Style", "category": "style_register" },
+    "protective": { "name": "Protective feature", "short": "Protective", "category": "protective" }
   },
   "scoring": {
     "medium": 4,
@@ -33,7 +33,7 @@
     "priority": [
       {
         "when": ["familiarity"],
-        "action": "Do not reply to the new number. Call the person on the number you already have saved."
+        "action": "Do not reply to this message. Call the person on the number you already have saved."
       },
       {
         "when": ["STY_LINK_01"],

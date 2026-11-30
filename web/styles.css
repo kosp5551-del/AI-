@@ -1,0 +1,507 @@
+/*
+ * Phish Lens
+ * Interface text is sans serif. The analyzed message is set in a serif typeface,
+ * so quoted language looks different from our comments about it.
+ * Only a light theme is provided, so all user-test participants see the same colors.
+ */
+
+:root {
+  color-scheme: light;
+
+  --ground: #e8edf5;
+  --sheet: #ffffff;
+  --ink: #18213d;
+  --muted: #4a5470;
+  --rule: #aab5ca;
+  --focus: #1746d1;
+
+  --sans: "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+}
+
+/* Each category has its own color and its own underline style. */
+[data-category="speech_acts"] {
+  --category: #5b2a9d;
+  --category-tint: #f0e8fb;
+  --category-line: solid;
+}
+
+[data-category="persuasion"] {
+  --category: #963d00;
+  --category-tint: #fdebdc;
+  --category-line: double;
+  --category-width: 5px; /* Wide enough to show two separate lines. */
+}
+
+[data-category="style_register"] {
+  --category: #005b82;
+  --category-tint: #dff1f8;
+  --category-line: dotted;
+}
+
+[data-category="protective"] {
+  --category: #1b6137;
+  --category-tint: #e1f3e7;
+  --category-line: dashed;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header */
+
+.masthead,
+.workspace,
+.colophon {
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: 1.75rem 1.5rem;
+}
+
+.masthead h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.masthead p {
+  color: var(--muted);
+}
+
+.view {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.view legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.view label {
+  position: relative;
+  cursor: pointer;
+}
+
+.view input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.view span {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--ink);
+  background: var(--sheet);
+  font-weight: 600;
+}
+
+.view label:first-of-type span {
+  border-right: 0;
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.view label:last-of-type span {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.view input:checked + span {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.view input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Form */
+
+.workspace {
+  display: grid;
+  gap: 2rem;
+}
+
+.composer {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.composer > label {
+  font-weight: 600;
+}
+
+.composer select,
+.composer textarea {
+  width: 100%;
+  min-width: 0;
+  border: 2px solid var(--muted);
+  border-radius: 0.375rem;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.composer select {
+  min-height: 2.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.composer select:disabled {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--muted);
+  opacity: 1;
+}
+
+.composer textarea {
+  padding: 0.75rem;
+  font: 1.125rem/1.5 var(--serif);
+  resize: vertical;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.actions button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.375rem;
+  background: var(--ink);
+  color: var(--sheet);
+  font: 600 1rem/1.5 var(--sans);
+  cursor: pointer;
+}
+
+.actions button:hover {
+  background: #2c3966;
+}
+
+.actions button:disabled {
+  border-color: var(--muted);
+  background: var(--muted);
+  cursor: not-allowed;
+}
+
+.actions .quiet {
+  background: transparent;
+  color: var(--ink);
+}
+
+.actions .quiet:hover {
+  background: var(--sheet);
+}
+
+.form-status {
+  min-height: 1.5rem;
+  font-weight: 600;
+}
+
+/* Result */
+
+.result {
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+
+#result {
+  background: var(--sheet);
+  scroll-margin-top: 1rem;
+}
+
+#result > section,
+#result > details,
+.empty {
+  padding: 1.5rem clamp(1rem, 3vw, 2.25rem);
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.result h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.level {
+  /* Subtract the border so this text lines up with the sections below. */
+  padding: 1.25rem calc(clamp(1rem, 3vw, 2.25rem) - 4px);
+  border: 4px solid transparent;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.level[data-level="High"] {
+  border-color: #8c1a2b;
+  background: #8c1a2b;
+  color: #ffffff;
+}
+
+.level[data-level="Medium"] {
+  border-color: #f2c23e;
+  background: #f2c23e;
+}
+
+/* Low is not green, because a low score does not mean that a message is safe. */
+.level[data-level="Low"] {
+  border-color: #cbd5e4;
+  background: #cbd5e4;
+}
+
+.level[data-level="Uncertain"] {
+  border: 4px dashed var(--ink);
+  background: var(--sheet);
+}
+
+.safe-action {
+  border-bottom: 1px solid var(--rule);
+}
+
+.safe-action p {
+  max-width: 42rem;
+  font-size: 1.1875rem;
+}
+
+/* Labelled brackets: [phrase]Label */
+
+#result > .wording {
+  padding-bottom: 2rem;
+}
+
+.annotated {
+  max-width: 46rem;
+  font: 1.4375rem/2.15 var(--serif);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mark {
+  padding-bottom: calc(1px + var(--depth, 0) * 6px);
+  border-bottom: var(--category-width, 3px) var(--category-line) var(--category);
+  background: var(--category-tint);
+}
+
+/* Only the innermost highlight has a background, so it stays readable. */
+.mark:has(> .mark) {
+  background: none;
+}
+
+.bracket {
+  color: var(--category);
+  font-weight: 700;
+}
+
+.gloss {
+  margin-inline: 0.1em 0.15em;
+  color: var(--category);
+  font: 600 0.8125rem/1 var(--sans);
+  text-decoration: none;
+  vertical-align: -0.35em;
+  white-space: nowrap;
+}
+
+.gloss:hover {
+  text-decoration: underline;
+}
+
+#result > .reasons {
+  padding-top: 0;
+}
+
+.notes {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.note-group h4 {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  border-bottom: var(--category-width, 3px) var(--category-line) var(--category);
+  color: var(--category);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.note-group ul {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem 1.5rem;
+  scroll-margin: 1rem;
+}
+
+.note:target,
+.note:focus {
+  outline: 3px solid var(--category);
+  outline-offset: 0.5rem;
+}
+
+.note-phrases {
+  font: 1.1875rem/1.4 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.note-concept {
+  color: var(--category);
+  font-weight: 600;
+}
+
+.note-explanation {
+  max-width: 42rem;
+}
+
+.note-weight {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.score {
+  border-top: 1px solid var(--rule);
+}
+
+.score summary {
+  width: fit-content;
+  min-height: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.score p {
+  max-width: 42rem;
+  margin-top: 0.5rem;
+}
+
+/* Footer */
+
+.colophon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-block: 2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.colophon p:first-child {
+  max-width: 42rem;
+}
+
+.noscript {
+  padding: 1rem var(--gutter);
+  font-weight: 600;
+}
+
+@media (min-width: 40rem) {
+  .note {
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  }
+
+  .note-phrases {
+    grid-row: 1 / span 3;
+  }
+}
+
+/* Keep the form in view while the reader scrolls through the result. */
+@media (min-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(19rem, 2fr) minmax(0, 5fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+
+  .composer {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .view input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .level {
+    border-color: CanvasText;
+  }
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The browser blocks every request except to this site's own files. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    >
+    <meta name="referrer" content="no-referrer">
+    <title>Phish Lens</title>
+    <meta name="description" content="See how the wording of a text message may try to influence you.">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="masthead">
+      <div>
+        <h1>Phish Lens</h1>
+        <p>See how the wording of a text message may try to influence you.</p>
+      </div>
+      <fieldset class="view">
+        <legend>Result view</legend>
+        <label><input type="radio" name="view" value="label"> <span>Label only</span></label>
+        <label><input type="radio" name="view" value="explained" checked> <span>Explained</span></label>
+      </fieldset>
+    </header>
+
+    <main class="workspace">
+      <form id="message-form" class="composer" autocomplete="off">
+        <label for="example">Choose an example</label>
+        <select id="example" disabled>
+          <option value="">No examples are available yet</option>
+        </select>
+
+        <label for="message">Or paste an English text message</label>
+        <!-- Spell check is off because some browsers send text to an online service. -->
+        <textarea
+          id="message"
+          rows="9"
+          maxlength="5000"
+          spellcheck="false"
+          autocomplete="off"
+          aria-describedby="privacy"
+        ></textarea>
+        <p id="privacy" class="hint">
+          Your message stays in this browser tab. It is not sent or saved.
+          The limit is 5,000 characters.
+        </p>
+
+        <div class="actions">
+          <button id="check" type="submit" disabled>Check message</button>
+          <button id="clear" type="button" class="quiet">Clear</button>
+        </div>
+        <p id="form-status" class="form-status" role="status"></p>
+      </form>
+
+      <section class="result" aria-labelledby="result-title">
+        <h2 id="result-title" class="visually-hidden">Result</h2>
+        <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+        <div id="result">
+          <p class="empty">Paste a message and select Check message to see the result here.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <p>
+        Phish Lens looks for language patterns. It cannot confirm who sent a message
+        or prove that a message is safe or a scam.
+      </p>
+      <p id="rules-version"></p>
+    </footer>
+
+    <noscript><p class="noscript">Turn on JavaScript to check a message.</p></noscript>
+
+    <script src="vendor/compromise.js"></script>
+    <script src="engine.js"></script>
+    <script src="annotate.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

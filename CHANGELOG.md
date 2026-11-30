@@ -12,6 +12,11 @@ rule file, and only report metrics produced by the evaluation scripts.
   register rules, and 4 protective rules.
 - **Weights and thresholds:** initial judgments. They were not tuned on any data.
 - **Metrics:** none. This version has not been run on the corpus.
+- **Draft edits in M3:** added short label names for the website. Changed the
+  familiarity safe action from "the new number" to "this message", because a family
+  greeting can match without any mention of a new number. These edits do not change
+  matching, weights, or risk levels. See
+  [the M3 log](logs/2026-11-30-m3-web-ui.md).
 - **Known limitations:** see `logs/2026-11-30-m2-rule-engine.md`.
 
 ## Entry template

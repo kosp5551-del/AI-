@@ -2,13 +2,13 @@
 
 A linguistics-based scam text detector. Final project for ENG2112 "Linguistics with AI".
 
-Phish Lens will take an English text message and return a **warning card**: a risk
+Phish Lens takes an English text message and returns a **warning card**: a risk
 level, highlighted phrases, the linguistic concept behind each highlight, a
-plain-English explanation, and one safe action. Every decision must be traceable
-to an explicit linguistic rule, not a black-box score.
+plain-English explanation, and one safe action. Every decision can be traced to an
+explicit linguistic rule, not a black-box score.
 
-> **Status: M2 (rule engine).** The rule engine and draft rules work in Node. The
-> website is not built yet, and the rules have not been evaluated on any corpus.
+> **Status: M3 (website).** The website works with draft rules. The rules have not
+> been evaluated on any corpus, and there are no corpus examples yet.
 > See [Milestones](#milestones).
 
 ## Scope and safety
@@ -18,8 +18,9 @@ to an explicit linguistic rule, not a black-box score.
   awareness materials. AI does not write corpus data.
 - Unit tests use short feature-level phrases (e.g., "within 24 hours"), not full
   scam messages.
-- The website will not send or store the user's input. It will only load its own
-  static files (such as rules and precomputed examples) from the same site.
+- The website does not send or store the user's input. It loads only its own static
+  files (such as rules and precomputed examples), and its Content Security Policy
+  blocks requests to other sites.
 - API keys live in `.env`, which is never committed.
 
 ## Linguistic framework
@@ -38,17 +39,80 @@ must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.m
 
 | Path | Contents |
 |---|---|
-| `web/` | Static website; `web/engine.js` is the rule engine, and `web/vendor/` holds the local copy of compromise.js |
+| `web/` | Static website, including the rule engine (`web/engine.js`) |
+| `web/vendor/` | Local copy of compromise.js ([source and license](web/vendor/README.md)) |
 | `rules/` | Versioned rule files that linguists can edit without touching JavaScript |
 | `data/corpus.csv` | Development corpus (currently placeholders only) |
 | `data/labels/` | Independent human labels, one file per annotator |
 | `prompts/` | Versioned prompts for the optional LLM comparison |
 | `outputs/` | Saved rule-engine and LLM results |
-| `analysis/` | Python evaluation scripts |
+| `analysis/` | Example builder (Node) and, from M4, Python evaluation scripts |
 | `tests/` | Unit tests |
 | `docs/` | Codebook and, from M6, the rule table |
 | `logs/` | Short notes on key decisions made with AI |
 | `CHANGELOG.md` | Rule changes with before/after metrics |
+
+## Website
+
+### Run it on your computer
+
+The page cannot load the rules if you open `index.html` directly, so start a local
+web server. Run this in the project folder:
+
+```
+npm start
+```
+
+Then open <http://127.0.0.1:8000/web/>. Press Ctrl+C in the terminal to stop the
+server. `npm start` needs Python 3. If your computer uses the name `python3`, run
+`python3 -m http.server 8000 --bind 127.0.0.1` instead. Only your own computer can
+open this address.
+
+### Result views
+
+| View | What it shows | Direct link |
+|---|---|---|
+| Label only | Risk level only | `/web/?view=label` |
+| Explained | Full warning card | `/web/?view=explained` |
+
+For the user test, a direct link opens the page in the chosen view. Participants
+can still switch views.
+
+In the Explained view, phrases are marked with labelled brackets, as in
+`[Verify]Directive your account`. Each category has its own color and its own
+underline style, so color is never the only cue. Select a label to go to its
+explanation.
+
+Low risk is not shown in green, because a low score does not mean that a message
+is safe.
+
+### Add corpus examples
+
+The example menu uses `web/examples.json`, which stores messages with precomputed
+results. Building it runs the rules on the development corpus, so **wait until all
+three annotators have finished labeling it**. Never use the final evaluation set.
+
+```
+npm run build:examples -- --labeling-complete --ids ID1,ID2
+```
+
+Replace `ID1,ID2` with message IDs from `data/corpus.csv`. Without `--ids`, the
+file includes every message. If the corpus has real messages, the script stops
+unless you add `--labeling-complete`. The script cannot check whether labeling is
+really complete.
+
+The file leaves out the source, gold label, and subtype, because they could reveal
+the answer during the user test. Message IDs are stored in the file but not shown
+on the page, so do not use IDs that give away the answer.
+
+Build the examples again after any change to the selected messages, the rules, the
+engine, or compromise.js. `npm test` finds saved results that no longer match the
+rules, the engine, or compromise.js. It does not check for changes in the corpus.
+
+### Change the rule version
+
+Set `rules_version` in `web/config.json` (e.g., `"v2"`), build the examples again,
+and run `npm test`.
 
 ## Rule engine
 
@@ -186,7 +250,7 @@ Never overwrite a released rule file. Copy it to a new version
 
 - [x] M1: Scaffold, README, `.gitignore`
 - [x] M2: Rule engine, `rules_v1.json`, unit tests
-- [ ] M3: Web UI with warning card and mode toggle
+- [x] M3: Web UI with warning card and mode toggle
 - [ ] M4: Evaluation scripts
 - [ ] M5: LLM comparison (optional)
 - [ ] M6: `docs/rules.md`
