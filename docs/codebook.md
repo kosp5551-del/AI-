@@ -1,9 +1,10 @@
 # Annotation Codebook
 
-> **Status: template.** The label set is provisional. Annotator B drafts the
-> criteria, and the whole team confirms the label set and criteria before labeling
-> starts. Human annotators, the rule engine, and the LLM must all use the same
-> labels.
+> **Status: AI-drafted, not reviewed by the team.** The AI assistant (Claude)
+> drafted all criteria and the Team decisions below, and B adopted them without
+> changes. The team has not reviewed them. B reports that the instructor said
+> the AI-drafted parts do not need human review. See `logs/` for the full
+> record.
 
 ## Labels
 
@@ -171,6 +172,11 @@ full scam messages.
 ## Team decisions (2026-11-30)
 
 The team delegated these decisions to the AI assistant and accepted them.
+These decisions were not re-decided by the team.
+
+Limitation: the second-person density threshold was taken from the rule file,
+so agreement between annotators and the rule engine on this sub-feature may be
+higher than it would otherwise be.
 
 - Unit of annotation: one message.
 - Overlapping labels: mark all that apply.
@@ -185,8 +191,17 @@ The team delegated these decisions to the AI assistant and accepted them.
 - Another channel the reader finds independently: counts with "official app".
 - Scarcity: not added in this version; note as a limitation.
 
+## Open questions (not decided)
+
+- `threat` without a condition
+- `protective` when both an app pointer and a link appear
+- Whether "Dear" counts as `familiarity`
+- Whether prohibitions ("do not ...") count as `directive`
+- Whether a notice that the sender never asks for a PIN or verification code
+  counts as `protective`
+
 ## Team confirmation
 
-- Confirmed by A: TODO (date)
-- Confirmed by B: TODO (date)
-- Confirmed by C: TODO (date)
+- Confirmed by A: Not confirmed
+- Confirmed by B: Not confirmed
+- Confirmed by C: Not confirmed
