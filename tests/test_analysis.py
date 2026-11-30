@@ -22,8 +22,10 @@ sys.path.insert(0, str(PROJECT / "analysis"))
 from common import (  # noqa: E402
     CORPUS_COLUMNS,
     DataError,
+    digest,
     load_corpus,
     load_labels,
+    load_prompt,
     messages_digest,
     read_json,
     write_json,
@@ -239,6 +241,8 @@ class ProjectCase(unittest.TestCase):
         self.ruleset = read_json(self.root / "rules" / "rules_v1.json")
         self.ruleset["status"] = "approved for this test"
         self.labels = list(self.ruleset["labels"])
+        self.save_prompt("Test prompt. " + ", ".join(f"`{label}`" for label in self.labels))
+        write_json(self.root / "web" / "config.json", {"rules_version": "v1"})
         self.save_rules(self.ruleset)
         self.save_corpus(self.MESSAGES)
         self.save_all_labels([row[0] for row in self.MESSAGES])
@@ -259,6 +263,11 @@ class ProjectCase(unittest.TestCase):
     def save_all_labels(self, ids, prefix=""):
         for annotator in "ABC":
             self.save_labels(annotator, [[i, *[0] * len(self.labels)] for i in ids], prefix)
+
+    def save_prompt(self, text, version="v1"):
+        path = self.root / "prompts" / f"{version}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def save_rules(self, ruleset):
         write_json(self.root / "rules" / f"rules_{ruleset['version']}.json", ruleset)
@@ -539,14 +548,38 @@ class PipelineTest(ProjectCase):
         run_rules(self.root, "v1")
         messages = load_corpus(self.root, "dev")
         ratings = {row["id"]: dict.fromkeys(self.labels, 0) for row in messages}
-        saved = {"messages_sha256": messages_digest(messages), "labels": ratings}
+        prompt = load_prompt(self.root, "v1")
+        saved = {
+            "model": "Test model",
+            "date": "2026-01-02",
+            "method": "test method",
+            "format_retries": 3,
+            "prompt_sha256": digest(prompt),
+            "messages_sha256": messages_digest(messages),
+            "labels": ratings,
+        }
         path = self.output("llm_v1.json")
         write_json(path, saved)
         data = evaluate(self.root, "v1", llm="v1")
         groups = data["agreement"]["directive"]["groups"]
         self.assertEqual(list(groups), ["human", "Rules", "LLM"])
         self.assertIsNone(groups["LLM"]["mean_kappa"])
-        self.assertIn("Human-LLM", self.output("report_v1.md").read_text(encoding="utf-8"))
+        report = self.output("report_v1.md").read_text(encoding="utf-8")
+        self.assertIn("Human-LLM", report)
+        for row in (
+            "| Prompt | v1 |",
+            "| Model | Test model |",
+            "| Date | 2026-01-02 |",
+            "| Method | test method |",
+            "| New chats because of a wrong format | 3 |",
+        ):
+            self.assertIn(row, report)
+
+        self.save_prompt(prompt + " changed")
+        self.assert_error("v1.md changed", evaluate, self.root, "v1", llm="v1")
+        self.save_prompt(prompt)
+        write_json(path, {key: value for key, value in saved.items() if key != "model"})
+        self.assert_error("must include: model", evaluate, self.root, "v1", llm="v1")
         counts = self.output("counts_v1.md").read_text(encoding="utf-8")
         self.assertIn("| directive | A-LLM | 5 | 0 | 0 | 0 |", counts)
         self.assertIn("it has no confusion matrix", counts)

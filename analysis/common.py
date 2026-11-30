@@ -125,7 +125,21 @@ def input_hashes(root, ruleset, messages):
     }
 
 
-# --- Rules, corpus, and labels -----------------------------------------------
+# --- Prompts, rules, corpus, and labels --------------------------------------
+
+
+def load_prompt(root, version):
+    check_version(version)
+    path = root / "prompts" / f"{version}.md"
+    try:
+        prompt = path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        raise DataError(f"prompts/{path.name} was not found.") from None
+    except UnicodeDecodeError:
+        raise DataError(f"prompts/{path.name} is not saved as UTF-8.") from None
+    if not prompt:
+        raise DataError(f"prompts/{path.name} is empty.")
+    return prompt
 
 
 def load_ruleset(root, version):

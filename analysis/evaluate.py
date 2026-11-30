@@ -26,10 +26,11 @@ from common import (
     GOLD_LABELS,
     ROOT,
     DataError,
-    check_version,
+    digest,
     input_hashes,
     load_corpus,
     load_labels,
+    load_prompt,
     load_ruleset,
     messages_digest,
     output_path,
@@ -54,6 +55,7 @@ METRIC_NAMES = {
 }
 DATASET_NAMES = {"dev": "development set", "final": "final set"}
 GROUP_NAMES = {"human": "Human-human", "Rules": "Human-rules", "LLM": "Human-LLM"}
+LLM_DETAILS = ("model", "date", "method", "format_retries")
 
 
 # --- Load saved results ------------------------------------------------------
@@ -84,8 +86,8 @@ def load_results(root, version, dataset, messages, check_engine=False):
 
 
 def load_llm(root, version, dataset, messages, labels):
-    """Load the LLM labels saved by M5: {id: {label: 0 or 1}}."""
-    check_version(version)
+    """Load the file saved by llm_label.py. Stop if its inputs have changed."""
+    prompt = load_prompt(root, version)
     path = output_path(root, "llm", version, dataset)
     saved = read_json(path)
     ratings = saved.get("labels") if isinstance(saved, dict) else None
@@ -104,7 +106,14 @@ def load_llm(root, version, dataset, messages, labels):
         raise DataError(f"{path.name} must have a 0 or 1 for every message and label.")
     if saved.get("messages_sha256") != messages_digest(messages):
         raise DataError(f"The messages changed after {path.name} was saved.")
-    return ratings
+    if saved.get("prompt_sha256") != digest(prompt):
+        raise DataError(
+            f"prompts/{version}.md changed after {path.name} was saved. Restore it, and "
+            "save your changes as a new version."
+        )
+    if any(key not in saved for key in LLM_DETAILS):
+        raise DataError(f"{path.name} must include: {', '.join(LLM_DETAILS)}.")
+    return saved
 
 
 def predictions_from(saved):
@@ -278,7 +287,20 @@ def build_report(data):
         parts += comparison_section(data["comparison"], result)
     parts += agreement_tables(data["agreement"], data["messages"])
     if data["llm_version"]:
-        parts.append(f"LLM labels: prompt {data['llm_version']}.")
+        llm = data["llm_details"]
+        parts += [
+            "## How the LLM labels were collected",
+            table(
+                ["Detail", "Value"],
+                [
+                    ["Prompt", data["llm_version"]],
+                    ["Model", llm["model"]],
+                    ["Date", llm["date"]],
+                    ["Method", llm["method"]],
+                    ["New chats because of a wrong format", llm["format_retries"]],
+                ],
+            ),
+        ]
     return "\n\n".join(parts) + "\n"
 
 
@@ -406,8 +428,11 @@ def evaluate(root, version, dataset="dev", compare=None, llm=None):
     labels = list(ruleset["labels"])
     humans = load_labels(root, dataset, messages, labels)
     systems = {"Rules": {i: result["labels"] for i, result in saved["results"].items()}}
+    llm_details = None
     if llm:
-        systems["LLM"] = load_llm(root, llm, dataset, messages, labels)
+        llm_saved = load_llm(root, llm, dataset, messages, labels)
+        systems["LLM"] = llm_saved["labels"]
+        llm_details = {key: llm_saved[key] for key in LLM_DETAILS}
 
     gold = {row["id"]: row["gold_label"] for row in messages}
     predicted = predictions_from(saved)
@@ -433,6 +458,7 @@ def evaluate(root, version, dataset="dev", compare=None, llm=None):
     data = {
         "rules_version": version,
         "llm_version": llm,
+        "llm_details": llm_details,
         "dataset": dataset,
         "inputs": saved["inputs"],
         "messages": len(messages),

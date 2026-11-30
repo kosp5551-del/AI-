@@ -7,10 +7,11 @@ level, highlighted phrases, the linguistic concept behind each highlight, a
 plain-English explanation, and one safe action. Every decision can be traced to an
 explicit linguistic rule, not a black-box score.
 
-> **Status: M6 (rule document).** The website, evaluation scripts, and
-> [rule document](docs/rules.md) are ready. The optional LLM comparison (M5) has not
-> been built. The rules are still a draft. There is no real corpus yet, so there are
-> no evaluation results. See [Milestones](#milestones).
+> **Status: M1-M6 tools are ready.** The website, evaluation scripts,
+> [rule document](docs/rules.md), and free LLM comparison script are built. The rules
+> are still a draft, and the LLM prompt will be written after the team confirms the
+> codebook. There is no real corpus yet, so there are no evaluation or LLM results.
+> See [Milestones](#milestones).
 
 ## Scope and safety
 
@@ -22,7 +23,8 @@ explicit linguistic rule, not a black-box score.
 - The website does not send or store the user's input. It loads only its own static
   files (such as rules and precomputed examples), and its Content Security Policy
   blocks requests to other sites.
-- API keys live in `.env`, which is never committed.
+- The project does not use paid services or need API keys. [CLAUDE.md](CLAUDE.md)
+  tells Claude not to use paid features and to check for secrets before every push.
 
 ## Linguistic framework
 
@@ -34,7 +36,8 @@ explicit linguistic rule, not a black-box score.
 | Protective features (lower the score) | Personalized name, "we will never ask for your password", official app instead of a link, no action demanded |
 
 For annotation, these features are grouped into 10 **provisional** labels. The team
-must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.md).
+must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.md)
+and the [log of codebook questions](logs/2026-11-30-codebook-questions.md).
 
 ## Repository structure
 
@@ -301,10 +304,12 @@ Copy the before/after table from `outputs/report_v2.md` to
 [CHANGELOG.md](CHANGELOG.md). Look at all four metrics and the messages that stopped
 being correct. Accuracy can stay the same while recall falls.
 
-After M5, add `--llm v1` to `evaluate.py` to include LLM labels made with prompt v1.
+To include LLM labels made with prompt v1, follow [LLM comparison](#llm-comparison),
+then add `--llm v1` to `evaluate.py`.
 
 | File in `outputs/` | Contents |
 |---|---|
+| `llm_vX.json` | LLM labels for prompt vX, with the model, date, and method (optional) |
 | `rules_vX.json` | Result for each message, with fingerprints of the rules, engine, and messages |
 | `metrics_vX.json` | All metrics, without message text |
 | `report_vX.md` | Metrics, confusion matrix, subtypes, version changes, label frequency, and agreement |
@@ -393,6 +398,90 @@ Git ignores the final data files in step 3, but not the final results in `output
 The results can contain message text, so agree as a team before you commit them. If
 you publish the final data after the evaluation, add its files with `git add -f`.
 
+## LLM comparison
+
+This optional step compares human labels with LLM labels. It **does not use an API
+and must not cost extra money**. A person pastes each batch into a chat, and
+`analysis/llm_label.py` checks and saves the answers. The script never uses the
+network. The reasons for this design are in the [M5 log](logs/2026-11-30-m5-llm.md).
+
+### Before you start
+
+- The team has confirmed the codebook, and `prompts/v1.md` uses the same criteria.
+- All three annotators have finished labeling.
+- Personal data and real links have been hidden, such as by using `[link]`.
+- The whole team has agreed to paste the messages into an AI chat.
+- Extra paid usage is turned off in the account that will be used. If you reach a
+  usage limit, wait until it resets. Do not pay to continue.
+
+### 1. Prepare the batches
+
+```
+python analysis/llm_label.py prepare v1 --team-agreed
+```
+
+This writes `batch_01.txt`, an empty `answer_01.txt`, and so on to
+`private/llm_v1/`. Git ignores `private/`. Each batch has up to 10 messages, with
+temporary IDs and message text only. The order does not depend on the gold labels.
+
+The script stops if it finds a possible email address, phone number, or web address.
+**It cannot find names or street addresses, so check every message yourself.** If
+every match is harmless, add `--checked-by-hand`.
+
+### 2. Collect the answers
+
+Use an incognito chat on claude.ai if you can. Do not use the chat that built this
+project, because it has seen the rules. Do not use Claude Code either, because it
+can load your settings, plugins, and hooks, even in an empty folder.
+
+1. Turn off web search, connectors, and other tools. Remove any custom instructions
+   that the chat would use. Choose one model, and write down its exact name.
+2. Start a **new chat for each batch**, with the same model and settings. Paste the
+   whole `batch_XX.txt` file.
+3. Copy the whole reply into the matching `answer_XX.txt`, and save it as UTF-8.
+   Do this before you close the chat, because incognito chats are not saved.
+4. Use the **first reply with a valid format**. Never ask again because you disagree
+   with the labels, and never correct a reply by hand.
+
+Collect all the answers on one day if you can. Do not show them to anyone before you
+save them.
+
+### 3. Save the answers
+
+```
+python analysis/llm_label.py save v1 --model "MODEL NAME" --date YYYY-MM-DD
+```
+
+Replace the model name and date with the real ones. The script saves
+`outputs/llm_v1.json` only if **every** answer is complete and valid. If a reply was
+copied correctly but has the wrong format, paste the same batch into a new chat. Add
+`--format-retries N`, where `N` is the total number of extra chats you started for
+this reason.
+
+Saved LLM labels are never replaced. To change the prompt, save it as a new version,
+such as `prompts/v2.md`, and use `v2` in both commands. Keep the old prompt file.
+
+### 4. Evaluate
+
+```
+python analysis/evaluate.py v1 --llm v1
+```
+
+The first `v1` is the rule version, and the second is the prompt version. The report
+shows how the LLM labels were collected.
+
+For the final set, freeze the prompt first. Add `--set final --frozen` to `prepare`
+and `--set final` to `save`. The files go to `private/llm_vX_final/`.
+
+### Limitations
+
+- Chat replies cannot be reproduced exactly. The service may have its own hidden
+  instructions, and the model can change.
+- The model name, date, and number of extra chats are entered by hand. The script
+  cannot check them, or check that the first valid reply was used.
+- The LLM sees up to 10 messages at once, so one message may affect how it labels
+  another. Human annotators may not work in the same way.
+
 ## Versioning
 
 Never overwrite a released rule file. Copy it to a new version
@@ -405,5 +494,5 @@ Never overwrite a released rule file. Copy it to a new version
 - [x] M2: Rule engine, `rules_v1.json`, unit tests
 - [x] M3: Web UI with warning card and mode toggle
 - [x] M4: Evaluation scripts
-- [ ] M5: LLM comparison (optional)
+- [x] M5: Free LLM comparison script (optional; the prompt and real answers are still needed)
 - [x] M6: `docs/rules.md`
