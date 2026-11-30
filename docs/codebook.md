@@ -122,23 +122,39 @@ full scam messages.
 
 ### `style_register`
 
-- Definition: TODO
-- Include: Any one of: generic address, formulaic phrasing, second-person
-  density, modal pressure, action verb near `[link]`.
-- Exclude: TODO
+- Definition: Formal features of wording, independent of content, that suggest
+  a mass-sent or pressuring register.
+- Include: Any one of:
+  - generic address: a role noun instead of a name ("Dear customer",
+    "valued member")
+  - formulaic phrasing: fixed institutional formulas ("we regret to inform
+    you", "kindly"); use judgment, as there is no closed list
+  - second-person density
+  - modal pressure: "must", "need to", "have to", "required to"
+  - action verb near `[link]`: in the same sentence as the link
+- Exclude: The content itself (threats, rewards, etc.), which other labels
+  cover. A bare greeting with no name ("Hi"). Advice or permission modals
+  ("should", "may").
 - Difficult cases: Do not judge second-person density until the team sets a
   numeric threshold.
 
 ### `protective`
 
-- Definition: TODO
-- Include: Any one of: the recipient's personal name, a notice that the sender
-  will never ask for a password, a pointer to the official app instead of a
-  link, an explicit statement that no action is needed.
-- Exclude: TODO
+- Definition: Features that show legitimate practice or lower the pressure to
+  act.
+- Include: Any one of:
+  - the recipient's personal name, with or without a title ("Mr. Kim")
+  - a notice that the sender will never ask for a password
+  - a pointer to the official app, or to another channel the reader finds
+    independently (e.g., typing the address themselves), instead of a link
+  - an explicit statement that no action is needed
+- Exclude: Other personal details, such as the last digits of an account.
+  Protective-sounding phrases used to push an action ("for your security,
+  verify now"); mark `style_register` instead.
 - Difficult cases: "No action demanded" counts only when stated explicitly
   ("no action is required"). The mere absence of a directive is already
-  captured by `directive` = `0`.
+  captured by `directive` = `0`. A protective feature still counts when the
+  message also has a link or a directive.
 
 ## Questions for the team
 
@@ -148,6 +164,12 @@ full scam messages.
 - The rule engine treats "no action demanded" as absence of other rules. Human
   annotators use only an explicit statement. Should the engine match this? (A)
 - Should informal tone or emoji be a `style_register` sub-feature?
+- Annotators read "near `[link]`" as the same sentence; the engine uses up to
+  4 words. Should they match? (A)
+- Should personal details other than a name (e.g., account digits) count as
+  `protective`?
+- Is "another channel the reader finds independently" an acceptable extension
+  of "official app"?
 
 Resolved by B (pending team confirmation):
 - Overlapping labels: mark all that apply.
