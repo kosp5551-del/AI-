@@ -16,20 +16,22 @@
   </head>
   <body>
     <header class="masthead">
-      <div>
+      <div class="brand">
         <h1>Phish Lens</h1>
         <p>See how the wording of a text message may try to influence you.</p>
       </div>
-      <fieldset class="view">
-        <legend>Judged by</legend>
-        <label><input type="radio" name="judge" value="model" checked> <span>AI model</span></label>
-        <label><input type="radio" name="judge" value="rules"> <span>Rules</span></label>
-      </fieldset>
-      <fieldset class="view">
-        <legend>Result view</legend>
-        <label><input type="radio" name="view" value="label"> <span>Label only</span></label>
-        <label><input type="radio" name="view" value="explained" checked> <span>Explained</span></label>
-      </fieldset>
+      <div class="controls">
+        <fieldset class="view">
+          <legend>Judged by</legend>
+          <label><input type="radio" name="judge" value="model" checked> <span>AI model</span></label>
+          <label><input type="radio" name="judge" value="rules"> <span>Rules</span></label>
+        </fieldset>
+        <fieldset class="view">
+          <legend>Result view</legend>
+          <label><input type="radio" name="view" value="label"> <span>Label only</span></label>
+          <label><input type="radio" name="view" value="explained" checked> <span>Explained</span></label>
+        </fieldset>
+      </div>
     </header>
 
     <main class="workspace">
@@ -65,16 +67,22 @@
         <h2 id="result-title" class="visually-hidden">Result</h2>
         <div id="announcer" class="visually-hidden" aria-live="polite"></div>
         <div id="result">
-          <p class="empty">Paste a message and select Check message to see the result here.</p>
+          <div class="empty">
+            <h3>No message checked yet</h3>
+            <p>Paste a message and select Check message to see the result here.</p>
+          </div>
         </div>
       </section>
     </main>
 
     <footer class="colophon">
-      <p>
-        Phish Lens looks for language patterns. It cannot confirm who sent a message
-        or prove that a message is safe or a scam.
-      </p>
+      <div>
+        <h2>What Phish Lens cannot do</h2>
+        <p>
+          Phish Lens looks for language patterns. It cannot confirm who sent a message
+          or prove that a message is safe or a scam.
+        </p>
+      </div>
       <p id="rules-version"></p>
     </footer>
 
