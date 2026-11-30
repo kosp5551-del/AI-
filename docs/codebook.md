@@ -11,8 +11,7 @@ Each label is binary: `1` = present, `0` = absent. A message can have several la
 
 ## Annotation rules
 
-- **Unit of annotation: to be confirmed by the team.** The table below assumes
-  one row per message. Do not start labeling until the team confirms the unit.
+- **Unit of annotation: one message.** Each row in a label file is one message.
 - **Label features, not verdicts.** Mark a label when the feature is present,
   whether the message is a scam or legitimate. Do not consider the gold label.
 - **Labels are independent.** Judge each label on its own. One phrase can count
@@ -20,7 +19,7 @@ Each label is binary: `1` = present, `0` = absent. A message can have several la
   `fear`, and `urgency`).
 - **Grouped labels.** `style_register` and `protective` are `1` if at least one
   of their sub-features is clearly present.
-- **When unsure, mark `0`** and write the message ID in a separate note.
+- **When unsure, mark `0`** and explain briefly in the `notes` column.
 
 | Label (CSV column) | Category | Covers |
 |---|---|---|
@@ -146,8 +145,10 @@ full scam messages.
 - Exclude: The content itself (threats, rewards, etc.), which other labels
   cover. A bare greeting with no name ("Hi"). Advice or permission modals
   ("should", "may").
-- Difficult cases: Do not judge second-person density until the team sets a
-  numeric threshold.
+- Difficult cases: Second-person density counts when the message has at least
+  3 second-person forms ("you", "your", "yours", "yourself", "you're",
+  "you'll", "you've", "you'd") and they make up at least 12% of its words.
+  This matches the rule file. Informal tone or emoji alone does not count.
 
 ### `protective`
 
@@ -167,26 +168,22 @@ full scam messages.
   captured by `directive` = `0`. A protective feature still counts when the
   message also has a link or a directive.
 
-## Questions for the team
+## Team decisions (2026-11-30)
 
-- What is the unit of annotation (message, sentence, or phrase)?
-- What numeric threshold defines second-person density?
-- Should the label files get a notes column for unsure cases? (Format change: A)
-- The rule engine treats "no action demanded" as absence of other rules. Human
-  annotators use only an explicit statement. Should the engine match this? (A)
-- Should informal tone or emoji be a `style_register` sub-feature?
-- Annotators read "near `[link]`" as the same sentence; the engine uses up to
-  4 words. Should they match? (A)
-- Should personal details other than a name (e.g., account digits) count as
-  `protective`?
-- Is "another channel the reader finds independently" an acceptable extension
-  of "official app"?
-- Should scarcity ("only 3 left") be added to the framework as a persuasion
-  strategy?
+The team delegated these decisions to the AI assistant and accepted them.
 
-Resolved by B (pending team confirmation):
+- Unit of annotation: one message.
 - Overlapping labels: mark all that apply.
-- `style_register` and `protective` stay single labels for now.
+- `style_register` and `protective` stay single labels.
+- Second-person density: same threshold as the rule file (3 forms, 12%).
+- Label files get a `notes` column for unsure cases. (A)
+- "No action demanded": the engine should use only an explicit statement, as
+  annotators do. (A)
+- "Near `[link]`": the engine should use the same sentence, as annotators do. (A)
+- Informal tone or emoji: not a sub-feature in this version.
+- Personal details other than a name: not `protective`.
+- Another channel the reader finds independently: counts with "official app".
+- Scarcity: not added in this version; note as a limitation.
 
 ## Team confirmation
 
