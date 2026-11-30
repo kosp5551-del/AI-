@@ -1,0 +1,97 @@
+{
+  "model_version": "v3",
+  "model_sha256": "99ed161631adbd7d92fa32f24c34007df1ea8341dd462a201c3cff5112bf8934",
+  "test": {
+    "current_rules": {
+      "tp": 101,
+      "fp": 2,
+      "fn": 604,
+      "tn": 963,
+      "accuracy": 0.637125748502994,
+      "precision": 0.9805825242718447,
+      "recall": 0.14326241134751774,
+      "f1": 0.25,
+      "false_alarm_rate": 0.002072538860103627
+    },
+    "tuned_rule_score": {
+      "tp": 164,
+      "fp": 5,
+      "fn": 541,
+      "tn": 960,
+      "accuracy": 0.6730538922155689,
+      "precision": 0.9704142011834319,
+      "recall": 0.2326241134751773,
+      "f1": 0.37528604118993136,
+      "false_alarm_rate": 0.0051813471502590676
+    },
+    "model": {
+      "tp": 194,
+      "fp": 5,
+      "fn": 511,
+      "tn": 960,
+      "accuracy": 0.6910179640718563,
+      "precision": 0.9748743718592965,
+      "recall": 0.275177304964539,
+      "f1": 0.42920353982300885,
+      "false_alarm_rate": 0.0051813471502590676
+    }
+  },
+  "scams_found": {
+    "first dataset": {
+      "total": 83,
+      "current_rules": 46,
+      "tuned_rule_score": 54,
+      "model": 56
+    },
+    "banking": {
+      "total": 291,
+      "current_rules": 32,
+      "tuned_rule_score": 67,
+      "model": 83
+    },
+    "delivery": {
+      "total": 102,
+      "current_rules": 7,
+      "tuned_rule_score": 13,
+      "model": 16
+    },
+    "government": {
+      "total": 92,
+      "current_rules": 6,
+      "tuned_rule_score": 8,
+      "model": 13
+    },
+    "telecom": {
+      "total": 99,
+      "current_rules": 8,
+      "tuned_rule_score": 15,
+      "model": 19
+    },
+    "hey mum/dad": {
+      "total": 6,
+      "current_rules": 1,
+      "tuned_rule_score": 5,
+      "model": 5
+    },
+    "wrong number": {
+      "total": 32,
+      "current_rules": 1,
+      "tuned_rule_score": 2,
+      "model": 2
+    }
+  },
+  "f1_95_percent_intervals": {
+    "model": [
+      0.3719298245614035,
+      0.4822546972860125
+    ],
+    "tuned_rule_score": [
+      0.3121951219512195,
+      0.4344344344344344
+    ],
+    "model_minus_tuned_rule_score": [
+      0.03543095735162538,
+      0.07631786899613513
+    ]
+  }
+}

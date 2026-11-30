@@ -1,0 +1,212 @@
+{
+  "model_version": "v3",
+  "type": "logistic regression",
+  "status": "experimental",
+  "rules_version": "v1",
+  "rules_sha256": "8c8ff0b485f8fedc1dbc76d45d98af2cbfb49e75cb49a373bdc52e0ae5169d64",
+  "engine_sha256": "87c274cddd596ef49c275cd931ae90cbd7c59846f7b696958881f057c836b395",
+  "datasets": [
+    {
+      "name": "SMS PHISHING DATASET FOR MACHINE LEARNING AND PATTERN RECOGNITION",
+      "creator": "Sandhya Mishra",
+      "source": "Mendeley Data, version 1 (2022)",
+      "doi": "10.17632/f45bkkt8pr.1",
+      "license": "CC BY 4.0",
+      "zip_sha256": "9bbf3188fdad81495d8e82825648b9b63b53fc86841a3d26c02629990b233cc3"
+    },
+    {
+      "name": "Fishing for Smishing dataset (IMC 2025)",
+      "creator": "Sharad Agarwal, Antonis Papasavva, Guillermo Suarez-Tangil, Marie Vasek",
+      "source": "https://github.com/reportsmishing/Smishing-Dataset-IMC25",
+      "commit": "a6175560b57387199871e51fbef6bc523d2516b4",
+      "doi": "10.1145/3730567.3764431",
+      "license": "CC BY 4.0",
+      "csv_sha256": "1bbd1e9e82c3ea023112207b80da268a5c4a07d2353c2b0898360ab037fa9a64"
+    }
+  ],
+  "counts": {
+    "first": {
+      "original": 5971,
+      "different_texts": 5707,
+      "removed_for_different_labels": 37,
+      "ham": 4826,
+      "smishing": 414,
+      "spam": 430
+    },
+    "new": {
+      "english_messages_of_chosen_types": 16104,
+      "removed_for_overlap_with_first_dataset": 591,
+      "different_texts": 9947,
+      "groups_of_similar_messages": 3111,
+      "by_type": {
+        "banking": {
+          "train": 874,
+          "validation": 291,
+          "test": 291
+        },
+        "delivery": {
+          "train": 307,
+          "validation": 103,
+          "test": 102
+        },
+        "government": {
+          "train": 275,
+          "validation": 92,
+          "test": 92
+        },
+        "telecom": {
+          "train": 297,
+          "validation": 99,
+          "test": 99
+        },
+        "hey mum/dad": {
+          "train": 17,
+          "validation": 6,
+          "test": 6
+        },
+        "wrong number": {
+          "train": 96,
+          "validation": 32,
+          "test": 32
+        }
+      }
+    }
+  },
+  "split_counts": {
+    "train": {
+      "scam": 2114,
+      "legit": 2896
+    },
+    "validation": {
+      "scam": 706,
+      "legit": 965
+    },
+    "test": {
+      "scam": 705,
+      "legit": 965
+    }
+  },
+  "l2": 10.0,
+  "scale": 1.1521051505077013,
+  "bias": -0.13266342797862507,
+  "weights": {
+    "SA_DIR_01": 1.9612069231497602,
+    "SA_DIR_02": 0.7195126739108902,
+    "SA_THR_01": 3.4563154515231043,
+    "SA_STA_01": 2.7635848617103997,
+    "PER_URG_01": 2.3042103010154027,
+    "PER_URG_02": 0.53042704792421,
+    "PER_AUT_01": 2.6533666794842463,
+    "PER_FEAR_01": 2.017310579420177,
+    "PER_REW_01": 2.402404252037354,
+    "PER_FAM_01": 1.1521051505077013,
+    "PER_FAM_02": 3.4563154515231043,
+    "STY_ADDR_01": 2.5872120843028474,
+    "STY_FORM_01": 1.1521051505077013,
+    "STY_2P_01": 0.6995100911610499,
+    "STY_MOD_01": 0.9220133459881058,
+    "STY_LINK_01": 2.238695283687501,
+    "PRO_NAME_01": -0.49705297617551786,
+    "PRO_PWD_01": -2.3042103010154027,
+    "PRO_APP_01": -2.3042103010154027,
+    "PRO_NOACT_01": -1.0949637231799827
+  },
+  "starting_weights": {
+    "SA_DIR_01": 2.3042103010154027,
+    "SA_DIR_02": 1.1521051505077013,
+    "SA_THR_01": 3.4563154515231043,
+    "SA_STA_01": 2.3042103010154027,
+    "PER_URG_01": 2.3042103010154027,
+    "PER_URG_02": 1.1521051505077013,
+    "PER_AUT_01": 1.1521051505077013,
+    "PER_FEAR_01": 1.1521051505077013,
+    "PER_REW_01": 2.3042103010154027,
+    "PER_FAM_01": 1.1521051505077013,
+    "PER_FAM_02": 3.4563154515231043,
+    "STY_ADDR_01": 1.1521051505077013,
+    "STY_FORM_01": 1.1521051505077013,
+    "STY_2P_01": 1.1521051505077013,
+    "STY_MOD_01": 1.1521051505077013,
+    "STY_LINK_01": 2.3042103010154027,
+    "PRO_NAME_01": -1.1521051505077013,
+    "PRO_PWD_01": -2.3042103010154027,
+    "PRO_APP_01": -2.3042103010154027,
+    "PRO_NOACT_01": -1.1521051505077013
+  },
+  "learned_features": [
+    "SA_DIR_01",
+    "SA_DIR_02",
+    "SA_STA_01",
+    "PER_URG_02",
+    "PER_AUT_01",
+    "PER_FEAR_01",
+    "PER_REW_01",
+    "STY_ADDR_01",
+    "STY_2P_01",
+    "STY_MOD_01",
+    "STY_LINK_01",
+    "PRO_NAME_01",
+    "PRO_NOACT_01"
+  ],
+  "training_matches": {
+    "SA_DIR_01": 819,
+    "SA_DIR_02": 23,
+    "SA_THR_01": 4,
+    "SA_STA_01": 99,
+    "PER_URG_01": 9,
+    "PER_URG_02": 248,
+    "PER_AUT_01": 353,
+    "PER_FEAR_01": 127,
+    "PER_REW_01": 292,
+    "PER_FAM_01": 10,
+    "PER_FAM_02": 14,
+    "STY_ADDR_01": 183,
+    "STY_FORM_01": 12,
+    "STY_2P_01": 176,
+    "STY_MOD_01": 78,
+    "STY_LINK_01": 23,
+    "PRO_NAME_01": 27,
+    "PRO_PWD_01": 0,
+    "PRO_APP_01": 2,
+    "PRO_NOACT_01": 4068
+  },
+  "cutoff": 1.8742871920397963,
+  "rule_score_cutoff": 3,
+  "linguistic_checks_passed": 7,
+  "validation": {
+    "current_rules": {
+      "tp": 94,
+      "fp": 2,
+      "fn": 612,
+      "tn": 963,
+      "accuracy": 0.6325553560742071,
+      "precision": 0.9791666666666666,
+      "recall": 0.13314447592067988,
+      "f1": 0.2344139650872818,
+      "false_alarm_rate": 0.002072538860103627
+    },
+    "tuned_rule_score": {
+      "tp": 168,
+      "fp": 4,
+      "fn": 538,
+      "tn": 961,
+      "accuracy": 0.6756433273488929,
+      "precision": 0.9767441860465116,
+      "recall": 0.23796033994334279,
+      "f1": 0.3826879271070615,
+      "false_alarm_rate": 0.004145077720207254
+    },
+    "model": {
+      "tp": 213,
+      "fp": 5,
+      "fn": 493,
+      "tn": 960,
+      "accuracy": 0.7019748653500898,
+      "precision": 0.9770642201834863,
+      "recall": 0.301699716713881,
+      "f1": 0.461038961038961,
+      "false_alarm_rate": 0.0051813471502590676
+    }
+  },
+  "passed_validation": true
+}

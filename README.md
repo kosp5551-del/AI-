@@ -505,14 +505,24 @@ example, it judged a family term, a new number, and a command together as legit.
 **Model v2 is not used on the website either.** It passed all seven linguistic checks
 used to choose it. Its validation F1 (0.739) was almost the same as the F1 of the rule
 score with a tuned cutoff (0.737). It also had 45 false alarms in 965 legit messages,
-while the current rules had 2. The website still uses the rules.
+while the current rules had 2. The results for v1 and v2 are validation results.
 
-These are validation results, not test results. See the reports for
-[v1](models/report_v1.md) and [v2](models/report_v2.md), and the
+**Model v3 is an experimental demo on the website.** It also learned from newer scam
+messages in the Fishing for Smishing dataset by Agarwal et al. (2025, DOI:
+[10.1145/3730567.3764431](https://doi.org/10.1145/3730567.3764431), CC BY 4.0). Its
+code is in `analysis/train_model_v3.py`. On the test set, its F1 was 0.429. The F1 of
+the rule score with a tuned cutoff was 0.375. **v3 found only 27.5% of scams, and it
+has not been tested on enough real official notices.** Do not use it to decide whether
+a real message is safe. Use **Judged by** on the page to switch to the rules.
+`web/config.json` sets the model version. If the model cannot be loaded, the page uses
+the rules. A published site must include `web/`, `rules/`, and `models/`.
+
+See the reports for [v1](models/report_v1.md), [v2](models/report_v2.md), and
+[v3](models/report_v3.md), and the
 [machine learning log](logs/2026-11-30-machine-learning.md).
 
-**Do not run the `test` command yet.** It can be used only once for each model
-version, and it should be used only after the team has chosen a final model.
+**The test split has now been used for v3.** Do not use these results to change the
+model. A new model needs a new test set.
 
 ## LLM comparison
 

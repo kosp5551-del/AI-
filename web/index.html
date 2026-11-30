@@ -21,6 +21,11 @@
         <p>See how the wording of a text message may try to influence you.</p>
       </div>
       <fieldset class="view">
+        <legend>Judged by</legend>
+        <label><input type="radio" name="judge" value="model" checked> <span>AI model</span></label>
+        <label><input type="radio" name="judge" value="rules"> <span>Rules</span></label>
+      </fieldset>
+      <fieldset class="view">
         <legend>Result view</legend>
         <label><input type="radio" name="view" value="label"> <span>Label only</span></label>
         <label><input type="radio" name="view" value="explained" checked> <span>Explained</span></label>
@@ -78,6 +83,7 @@
     <script src="vendor/compromise.js"></script>
     <script src="engine.js"></script>
     <script src="annotate.js"></script>
+    <script src="model.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

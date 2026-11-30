@@ -26,11 +26,13 @@
     result: byId("result"),
     version: byId("rules-version"),
     views: [...document.querySelectorAll('input[name="view"]')],
+    judges: [...document.querySelectorAll('input[name="judge"]')],
   };
   const emptyResult = page.result.firstElementChild.cloneNode(true);
 
   let ruleset = null;
   let engine = null;
+  let model = null; // The learned model, or null if it could not be loaded
   let examples = [];
   let current = null; // { text, analysis } for the result on the page
 
@@ -145,14 +147,55 @@
     return notes;
   }
 
+  function predict(findings) {
+    const useModel = model && page.judges.find((input) => input.checked).value === "model";
+    return useModel ? PhishLensModel.predict(model, findings) : null;
+  }
+
+  function renderModelResult(prediction, analysis) {
+    const section = element("section", "model-result");
+    section.append(element("h3", "", "How the AI model decided (experimental)"));
+    const names = new Map(analysis.findings.map((f) => [f.rule_id, f.linguistic_concept]));
+    const list = element("ul");
+    Object.entries(prediction.contributions)
+      .filter(([, weight]) => weight !== 0)
+      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+      .forEach(([id, weight]) => {
+        const direction = weight > 0 ? "toward scam" : "away from scam";
+        const amount = Math.abs(weight).toFixed(2);
+        list.append(element("li", "", `${names.get(id)}: ${amount} ${direction}`));
+      });
+    if (list.children.length) section.append(list);
+    section.append(
+      element(
+        "p",
+        "",
+        `Model score: ${prediction.score.toFixed(2)}. Scam cutoff: ${model.cutoff.toFixed(2)}. ` +
+          `The score starts at ${model.bias.toFixed(2)} and changes with each feature above. ` +
+          "It is not a probability."
+      ),
+      element("p", "", `Rules result: ${LEVEL_NAMES[analysis.level]}`),
+      element(
+        "p",
+        "model-limits",
+        "In testing, this model found only about 28% of scam messages. “No clear scam " +
+          "signs” does not mean that a message is safe. It has not been tested on enough " +
+          "real official notices."
+      )
+    );
+    return section;
+  }
+
   function renderResult() {
     if (!current) {
       page.result.replaceChildren(emptyResult.cloneNode(true));
       return;
     }
     const { text, analysis } = current;
-    const level = element("p", "level", LEVEL_NAMES[analysis.level]);
-    level.dataset.level = analysis.level;
+    const prediction = predict(analysis.findings);
+    const modelName = prediction?.isScam ? "Likely scam" : "No clear scam signs";
+    const level = element("p", "level", prediction ? modelName : LEVEL_NAMES[analysis.level]);
+    level.dataset.level = prediction ? (prediction.isScam ? "High" : "Low") : analysis.level;
 
     // "Label only" shows nothing except the risk level.
     if (selectedView() === "label") {
@@ -161,7 +204,12 @@
     }
 
     const action = element("section", "safe-action");
-    action.append(element("h3", "", "What to do"), element("p", "", analysis.safe_action));
+    // If either system finds a risk, do not show the advice for a low-risk message.
+    const advice =
+      prediction?.isScam && analysis.level === "Low"
+        ? ruleset.safe_actions.by_level.High
+        : analysis.safe_action;
+    action.append(element("h3", "", "What to do"), element("p", "", advice));
 
     const wording = element("section", "wording");
     wording.append(
@@ -176,18 +224,21 @@
 
     const score = element("details", "score");
     score.append(
-      element("summary", "", "How the risk level was calculated"),
+      element("summary", "", "How the rules calculated the risk level"),
       element("p", "", analysis.level_reason)
     );
 
-    page.result.replaceChildren(level, action, wording, reasons, score);
+    // The notes below show rule points, which the AI model does not use.
+    if (prediction) reasons.querySelectorAll(".note-weight").forEach((node) => node.remove());
+    const modelResult = prediction ? [renderModelResult(prediction, analysis)] : [];
+    page.result.replaceChildren(level, action, ...modelResult, wording, reasons, score);
   }
 
   function showResult(text, analysis) {
     current = { text, analysis };
     page.status.textContent = "";
     renderResult();
-    page.announcer.textContent = `Result: ${LEVEL_NAMES[analysis.level]}`;
+    page.announcer.textContent = `Result: ${page.result.querySelector(".level").textContent}`;
     // On narrow screens, the result is below the form.
     if (window.matchMedia("(max-width: 59.99rem)").matches) {
       page.result.scrollIntoView({ block: "start" });
@@ -276,10 +327,20 @@
     page.example.addEventListener("change", chooseExample);
     page.message.addEventListener("input", messageChanged);
     page.clear.addEventListener("click", clearForm);
-    for (const input of page.views) input.addEventListener("change", renderResult);
+    for (const input of [...page.views, ...page.judges]) {
+      input.addEventListener("change", () => {
+        renderResult();
+        const level = page.result.querySelector(".level");
+        if (level) page.announcer.textContent = `Result: ${level.textContent}`;
+      });
+    }
+
+    let modelVersion = null;
 
     try {
-      const { rules_version: version } = await loadJson("config.json");
+      const config = await loadJson("config.json");
+      const version = config.rules_version;
+      modelVersion = config.model_version;
       if (!/^v\d+$/.test(version)) throw new Error("config.json needs a rules_version like v1");
       ruleset = await loadJson(`../rules/rules_${version}.json`);
       engine = PhishLensEngine.createEngine(ruleset, window.nlp);
@@ -295,7 +356,24 @@
         "local web server described in the README. Otherwise, reload the page.";
       return;
     }
-    page.version.textContent = `Rules: ${ruleset.version}${
+    try {
+      if (!/^v\d+$/.test(modelVersion)) throw new Error("config.json needs a model_version");
+      const loaded = await loadJson(`../models/model_${modelVersion}.json`);
+      if (loaded.rules_version !== ruleset.version) {
+        throw new Error("The model was trained with a different rule version");
+      }
+      model = loaded;
+    } catch (error) {
+      // The rules still work without the model.
+      console.error(error);
+      const [modelInput, rulesInput] = page.judges;
+      modelInput.disabled = true;
+      rulesInput.checked = true;
+      page.status.textContent = "The AI model could not be loaded, so the rules are being used.";
+    }
+    page.version.textContent = `${
+      model ? `AI model: ${modelVersion} (experimental). ` : ""
+    }Rules: ${ruleset.version}${
       /^draft\b/i.test(ruleset.status || "") ? " (draft)" : ""
     }`;
     page.check.disabled = false;

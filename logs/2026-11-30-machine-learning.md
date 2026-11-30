@@ -149,3 +149,42 @@ as before.
 
 Not done: the test split, a check on the team's new messages, B's check of 20-30
 results, and any change to the website.
+
+## 9. Model v3 and the demo
+
+- **Human request:** A asked for v3 and a demo. A reported that B and C had no
+  objections. The details and reasons are not recorded, so do not report this as a
+  full review.
+- **New data:** English scam messages from six types in the *Fishing for Smishing*
+  dataset. Messages similar to the first dataset were removed, and one message was
+  used from each group of similar messages. No new legit messages were added.
+- The method was written in the code after the v1 and v2 validation results were
+  seen, but before any v3 results were seen. v3 passed all seven linguistic checks,
+  which were also used to choose it. It also met the conditions for testing. The test
+  split was used once.
+
+| Test set (705 scam, 965 legit) | Precision | Recall | F1 | False alarms |
+|---|---|---|---|---|
+| Current rules | 0.981 | 0.143 | 0.250 | 2 |
+| Rule score with a tuned cutoff | 0.970 | 0.233 | 0.375 | 5 |
+| Learned model v3 | 0.975 | 0.275 | 0.429 | 5 |
+
+- The F1 difference between v3 and the tuned rule score had a 95% interval of 0.035
+  to 0.076. **v3 still missed 511 of 705 scams.** The rules often found too few
+  features. See [the v3 report](../models/report_v3.md).
+- **The results do not show how v3 handles real official notices.** The scam and
+  legit messages came from different places. The second condition in section 4, a
+  check on new, real messages, has not been met. At A's request, v3 is on the website
+  only as an **experimental demo**. The page shows its limits and the rules result.
+- **C's 30 scam candidates:** C's record numbers have not been received. Candidates
+  used for training or validation, and similar ones, cannot be used for a final
+  check. A file outside the repository lists the record numbers in each split.
+- **Browser check:** Switching between the AI model and the rules worked, and so did
+  both views. All 10 requests went to the local site, nothing was stored, and there
+  were no console errors. The phone-size page did not scroll sideways. Screenshots
+  timed out, so a person still needs to check how the page looks.
+- Windows antivirus blocked one PowerShell editing command. It did not run. The AI did
+  not turn off or try to bypass the antivirus. It used the file editing tool instead.
+
+Not done: a check on new, real messages (including official notices), B's check of
+20-30 results, and a user test.
