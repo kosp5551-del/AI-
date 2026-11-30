@@ -42,25 +42,34 @@ full scam messages.
 
 ### `directive`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: An utterance that asks the reader to perform a concrete action
+  outside the message (e.g., click, call, reply, pay, enter information).
+- Include: Imperatives and indirect requests with this function, including
+  opt-out instructions ("reply STOP").
+- Exclude: Requests for attention or a mental state only ("please note",
+  "don't worry").
 - Difficult cases: Indirect directives ("you must verify", "Can you ...?") count
   as `directive` if they ask the reader to act. If they use a modal verb to
   apply pressure, also mark `style_register`.
 
 ### `threat`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: A statement that a negative consequence for the reader depends on
+  whether the reader acts (a conditional commissive).
+- Include: Explicit conditionals ("if you do not ..."), conditions inside a noun
+  phrase ("failure to verify will result in ..."), and agentless or
+  outcome-only forms ("will be suspended", "you will lose access").
+- Exclude: Losing a benefit the reader does not yet have ("the offer expires");
+  mark `reward`, and `urgency` if a deadline is given.
 - Difficult cases: TODO
 
 ### `status_claim`
 
-- Definition: TODO
-- Include: TODO
-- Exclude: TODO
+- Definition: An assertion about the current state of the reader's account,
+  delivery, payment, or similar.
+- Include: Any such assertion, whether or not it seems true ("your account has
+  been locked", "your order has shipped").
+- Exclude: Claims about the sender's identity; mark `authority` instead.
 - Difficult cases: TODO
 
 ### `urgency`
