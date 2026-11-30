@@ -124,6 +124,15 @@ class ModelTest(unittest.TestCase):
             gradient = sum(e * v[i] for e, v in zip(errors, vectors)) + 0.1 * weak[i + 1]
             self.assertAlmostEqual(gradient, 0, places=6)
 
+    def test_feature_values_other_than_0_and_1_are_used_correctly(self):
+        # A feature that is twice as large needs a weight that is half as large.
+        vectors, targets = [(0,)] * 100 + [(1,)] * 80, [1] * 20 + [0] * 80 + [1] * 60 + [0] * 20
+        bias, weight = tm.fit(vectors, targets, 1e-9)
+        for size in (2, -1, 0.5):
+            scaled = tm.fit([(size * v[0],) for v in vectors], targets, 1e-9)
+            self.assertAlmostEqual(scaled[0], bias, places=5)
+            self.assertAlmostEqual(scaled[1], weight / size, places=5)
+
     def test_opposite_features_reach_the_minimum(self):
         # Rounding once stopped training here, although the answer was correct.
         vectors = [(1, 0)] * 60 + [(0, 1)] * 180
@@ -262,6 +271,30 @@ class PipelineTest(unittest.TestCase):
             tm.train(self.root, self.rows, self.useful)
         self.assertEqual(path.read_bytes(), before)
 
+    def test_v1_and_v2_use_their_own_method_and_files(self):
+        v1 = tm.train(self.root, self.rows, self.useful)
+        self.assertEqual(v1["model_version"], "v1")
+        self.assertNotIn("learned_features", v1)
+        before = (self.root / "models" / "model_v1.json").read_bytes()
+
+        path = self.root / "rules" / "rules_v1.json"
+        rules = read_json(path)
+        for rule, weight in zip(rules["rules"], (2, -1)):
+            rule["weight"] = weight
+        write_json(path, rules)
+        checks = ((("R1",), 1), (("R2",), 0))
+        v2 = tm.train(self.root, self.rows, self.useful, "v2", checks)
+        self.assertEqual(v2["model_version"], "v2")
+        self.assertEqual(v2["learned_features"], ["R1", "R2"])
+        self.assertEqual(v2["linguistic_checks_passed"], 2)
+        self.assertEqual((self.root / "models" / "model_v1.json").read_bytes(), before)
+
+        tm.test(self.root, self.rows, self.useful, "v2")
+        self.assertEqual(
+            sorted(p.name for p in (self.root / "models").iterdir()),
+            ["model_v1.json", "model_v2.json", "report_v1.md", "report_v2.md", "test_v2.json"],
+        )
+
     def test_an_equal_model_is_not_used(self):
         def same(root, messages):
             return {
@@ -303,6 +336,86 @@ class PipelineTest(unittest.TestCase):
             read_json(self.root / "models" / "model_v1.json")["dataset"]["license"],
             "CC BY 4.0",
         )
+
+
+class V2Test(unittest.TestCase):
+    """Rule weights: R1 and R2 are risk features, and P1 is a protective feature."""
+
+    WEIGHTS = [2, 1, -1]
+
+    def data(self):
+        # R1 points toward scam. R2 and P1 point the wrong way in this fake data.
+        vectors = [(1, 0, 0)] * 60 + [(1, 0, 1)] * 30 + [(0, 0, 0)] * 10
+        vectors += [(0, 1, 0)] * 40 + [(0, 0, 0)] * 100 + [(1, 0, 0)] * 10
+        return vectors, [1] * 100 + [0] * 150
+
+    def test_weights_never_have_the_wrong_sign(self):
+        vectors, targets = self.data()
+        free = tm.fit(vectors, targets, 1.0)
+        self.assertLess(free[2], 0)
+        self.assertGreater(free[3], 0)
+        values, details = tm.fit_v2(vectors, targets, self.WEIGHTS, 1.0)
+        self.assertEqual(details["learned"], [0, 1, 2])
+        self.assertGreater(values[1], 0)
+        self.assertEqual(values[2:], [0, 0])
+
+        # No small allowed change gives a smaller loss, so this is the minimum.
+        def loss(candidate):
+            return tm.penalized_loss(vectors, targets, 1.0, candidate, details["centers"])
+
+        for i, sign in ((0, 0), (1, 1), (2, 1), (3, -1)):
+            for change in (-1e-3, 1e-3):
+                candidate = list(values)
+                candidate[i] += change
+                if not sign or candidate[i] * sign >= 0:
+                    self.assertGreater(loss(candidate), loss(values), (i, change))
+
+    def test_rare_features_keep_their_rule_weight(self):
+        vectors = [(1, 0, 0)] * 80 + [(0, 1, 0)] * (tm.MIN_MATCHES - 1) + [(0, 0, 1)] * 100
+        targets = [1] * 70 + [0] * 10 + [0] * (tm.MIN_MATCHES - 1) + [0] * 95 + [1] * 5
+        for l2 in tm.V2_L2_VALUES:
+            values, details = tm.fit_v2(vectors, targets, self.WEIGHTS, l2)
+            self.assertEqual(details["learned"], [0, 2])
+            self.assertEqual(values[2], details["scale"] * 1)
+            self.assertGreater(values[2], 0)
+
+    def test_a_stronger_setting_stays_closer_to_the_rules(self):
+        vectors, targets = self.data()
+
+        def distance(l2):
+            values, details = tm.fit_v2(vectors, targets, self.WEIGHTS, l2)
+            return sum((v - c) ** 2 for v, c in zip(values[1:], details["centers"]))
+
+        self.assertLess(distance(100.0), distance(1.0))
+
+    def test_offsets_and_centers_give_the_exact_answer(self):
+        # Adding a fixed offset of 1 to every message lowers the bias by exactly 1.
+        vectors, targets = [(0,)] * 10 + [(1,)] * 10, [0] * 8 + [1] * 2 + [0] * 3 + [1] * 7
+        plain = tm.fit(vectors, targets, 1.0)
+        shifted = tm.fit(vectors, targets, 1.0, [1.0] * 20)
+        self.assertAlmostEqual(shifted[0], plain[0] - 1, places=6)
+        self.assertAlmostEqual(shifted[1], plain[1], places=6)
+        # A very strong penalty keeps the weight at its center.
+        self.assertAlmostEqual(tm.fit(vectors, targets, 1e6, None, [3.0])[1], 3, places=4)
+
+    def test_only_settings_that_pass_every_check_can_be_chosen(self):
+        vectors, targets = self.data()
+        data = {"vectors": vectors, "targets": targets}
+        ids = ["R1", "R2", "P1"]
+        good = ((("R1",), 1), ((), 0))
+        metrics, _, cutoff, values, _ = tm.choose_model_v2(data, data, ids, self.WEIGHTS, good)
+        self.assertTrue(tm.passes_checks(values, cutoff, ids, good))
+        self.assertGreater(metrics["f1"], 0.8)
+        impossible = ((("R1",), 0), ((), 1))
+        with self.assertRaisesRegex(DataError, "nothing was saved"):
+            tm.choose_model_v2(data, data, ids, self.WEIGHTS, impossible)
+
+    def test_checks_use_real_rules(self):
+        rules = read_json(PROJECT / "rules" / "rules_v1.json")["rules"]
+        known = {rule["id"] for rule in rules}
+        for found, expected in tm.LINGUISTIC_CHECKS:
+            self.assertLessEqual(set(found), known)
+            self.assertIn(expected, (0, 1))
 
 
 if __name__ == "__main__":

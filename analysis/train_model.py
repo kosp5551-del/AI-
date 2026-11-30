@@ -1,14 +1,14 @@
 """Train a model on linguistic features, and test it once.
 
-    python analysis/train_model.py train "PATH/Dataset_5971.zip"
-    python analysis/train_model.py test "PATH/Dataset_5971.zip"
+    python analysis/train_model.py train "PATH/Dataset_5971.zip" --model v2
+    python analysis/train_model.py test "PATH/Dataset_5971.zip" --model v2
 
 The features are the rules in rules_vX.json: 1 if a rule matched, or 0 if it did
 not. A logistic regression model learns how much each feature matters. It does
 not learn from single words, phone numbers, or links directly, although some
 rules use numbers or links to find a feature.
 
-These choices were made before any model results were seen:
+These choices were made before any v1 results were seen:
 - Smishing = scam, and ham = legit. Spam (advertising) is not used for training.
   It is only checked separately.
 - Messages that differ only in numbers, punctuation, or capital letters count as
@@ -26,6 +26,16 @@ This stricter condition was added after the v1 validation results were seen:
 - A higher validation F1 is not enough to use a model on the website. Its weights
   must make linguistic sense, and it must be checked on new, real messages.
 
+These v2 choices were made after the v1 validation results were seen, but before
+any v2 results were seen:
+- v2 uses the same data splits. It starts from the rule weights, changed to the
+  model's scale with the training set.
+- A feature with fewer than MIN_MATCHES training matches keeps its rule weight.
+- Other weights can change, but a risk feature cannot have a negative weight, and
+  a protective feature cannot have a positive one. They can be 0.
+- Only settings that pass every check in LINGUISTIC_CHECKS can be chosen. Among
+  them, the choice uses validation F1 and the same tie rules as v1.
+
 This script uses only the Python standard library and the local rule engine. It
 never saves or prints message text. Keep the dataset outside the repository.
 """
@@ -41,6 +51,7 @@ import re
 import sys
 import zipfile
 from collections import defaultdict
+from itertools import chain, combinations
 from pathlib import Path
 
 from common import (
@@ -66,6 +77,18 @@ DATASET = {
 }
 SPLITS = {"train": 0.6, "validation": 0.2, "test": 0.2}
 L2_VALUES = (0.1, 1.0, 10.0)
+V2_L2_VALUES = (1.0, 10.0, 100.0)
+MIN_MATCHES = 20
+# Feature combinations, not messages, and whether each one should be a scam.
+LINGUISTIC_CHECKS = (
+    (("PER_FAM_01", "PER_FAM_02", "SA_DIR_01"), 1),
+    (("SA_THR_01", "PER_URG_01", "SA_DIR_01"), 1),
+    (("PER_AUT_01", "STY_MOD_01", "SA_DIR_01", "SA_THR_01"), 1),
+    (("PER_AUT_01", "SA_STA_01", "SA_DIR_01", "STY_LINK_01"), 1),
+    ((), 0),
+    (("PRO_NOACT_01",), 0),
+    (("PRO_NAME_01", "SA_STA_01", "SA_DIR_01", "PRO_APP_01"), 0),
+)
 SHARED_WORDS = 6
 BOOTSTRAP_ROUNDS = 2000
 
@@ -197,24 +220,27 @@ def solve(matrix, vector):
     return result
 
 
-def fit(vectors, targets, l2):
+def fit(vectors, targets, l2, offsets=None, centers=None):
     """Fit logistic regression with Newton's method. Return [bias, *weights].
 
-    It minimizes log loss + l2 / 2 * (sum of squared weights). The bias is not
-    regularized. Equal feature patterns are counted together, so this is fast.
+    It minimizes log loss + l2 / 2 * (sum of squared distances from the centers).
+    Centers are 0 by default. An offset is a fixed part of a message's score. The
+    bias is not regularized. Equal feature patterns are counted together, so this is fast.
     """
     counts = defaultdict(lambda: [0, 0])
-    for vector, target in zip(vectors, targets, strict=True):
-        counts[(1, *vector)][target] += 1
+    offsets = offsets or [0.0] * len(vectors)
+    for vector, offset, target in zip(vectors, offsets, targets, strict=True):
+        counts[((1, *vector), offset)][target] += 1
     if not any(c[0] for c in counts.values()) or not any(c[1] for c in counts.values()):
         raise DataError("Training needs both scam and legit messages.")
-    size = len(next(iter(counts)))
+    size = len(next(iter(counts))[0])
     penalty = [0.0] + [l2] * (size - 1)
+    centers = [0.0, *(centers or [0.0] * (size - 1))]
 
     def loss(values):
-        total = sum(p * v * v / 2 for p, v in zip(penalty, values))
-        for x, (negative, positive) in counts.items():
-            score = sum(a * b for a, b in zip(values, x))
+        total = sum(p * (v - c) ** 2 / 2 for p, v, c in zip(penalty, values, centers))
+        for (x, offset), (negative, positive) in counts.items():
+            score = offset + sum(a * b for a, b in zip(values, x))
             # log(1 + exp(score)), written so that it cannot overflow
             softplus = max(score, 0) + math.log1p(math.exp(-abs(score)))
             total += (negative + positive) * softplus - positive * score
@@ -223,18 +249,18 @@ def fit(vectors, targets, l2):
     values = [0.0] * size
     current = loss(values)
     for _ in range(100):
-        gradient = [p * v for p, v in zip(penalty, values)]
+        gradient = [p * (v - c) for p, v, c in zip(penalty, values, centers)]
         hessian = [[penalty[i] if i == j else 0.0 for j in range(size)] for i in range(size)]
-        for x, (negative, positive) in counts.items():
-            probability = sigmoid(sum(a * b for a, b in zip(values, x)))
+        for (x, offset), (negative, positive) in counts.items():
+            probability = sigmoid(offset + sum(a * b for a, b in zip(values, x)))
             total = negative + positive
             error = total * probability - positive
             curve = total * probability * (1 - probability)
             active = [i for i in range(size) if x[i]]
             for i in active:
-                gradient[i] += error
+                gradient[i] += error * x[i]
                 for j in active:
-                    hessian[i][j] += curve
+                    hessian[i][j] += curve * x[i] * x[j]
         if max(abs(value) for value in gradient) < 1e-8:
             return values
         step = solve(hessian, gradient)
@@ -308,6 +334,89 @@ def choose_model(train_set, validation_set):
     return best[1:]
 
 
+def penalized_loss(vectors, targets, l2, values, centers):
+    """Return log loss + the penalty for weights that are far from their centers."""
+    total = sum(l2 * (v - c) ** 2 / 2 for v, c in zip(values[1:], centers, strict=True))
+    for vector, target in zip(vectors, targets, strict=True):
+        score = score_vector(values, vector)
+        total += max(score, 0) + math.log1p(math.exp(-abs(score))) - target * score
+    return total
+
+
+def fit_v2(vectors, targets, rule_weights, l2):
+    """Fit the v2 model. Return (values, details).
+
+    Few features can change, so this tries every choice of which weights are 0. It
+    keeps the best result in which every weight has an allowed sign. The problem is
+    convex, so this is the exact answer.
+    """
+    sums = [(sum(w * x for w, x in zip(rule_weights, v, strict=True)),) for v in vectors]
+    scale = fit(sums, targets, 1e-6)[1]
+    if scale <= 0:
+        raise DataError("The rule scores do not point toward scam in the training set.")
+    centers = [scale * weight for weight in rule_weights]
+    matches = [sum(column) for column in zip(*vectors)]
+    learned = [
+        i for i, w in enumerate(rule_weights) if w != 0 and matches[i] >= MIN_MATCHES
+    ]
+    fixed = [i for i in range(len(rule_weights)) if i not in learned]
+    offsets = [sum(centers[i] * vector[i] for i in fixed) for vector in vectors]
+
+    best = None
+    for zeros in chain.from_iterable(
+        combinations(learned, size) for size in range(len(learned) + 1)
+    ):
+        free = [i for i in learned if i not in zeros]
+        bias, *weights = fit(
+            [tuple(vector[i] for i in free) for vector in vectors],
+            targets,
+            l2,
+            offsets,
+            [centers[i] for i in free],
+        )
+        if any(weight * rule_weights[i] < 0 for i, weight in zip(free, weights)):
+            continue
+        values = [bias, *centers]
+        for i in zeros:
+            values[i + 1] = 0.0
+        for i, weight in zip(free, weights):
+            values[i + 1] = weight
+        loss = penalized_loss(vectors, targets, l2, values, centers)
+        if best is None or loss < best[0]:
+            best = (loss, values)
+    return best[1], {"scale": scale, "centers": centers, "learned": learned}
+
+
+def passes_checks(values, cutoff, rule_ids, checks):
+    return all(
+        int(score_vector(values, [int(rule in found) for rule in rule_ids]) >= cutoff)
+        == expected
+        for found, expected in checks
+    )
+
+
+def choose_model_v2(train_set, validation_set, rule_ids, rule_weights, checks):
+    """Return the best (metrics, l2, cutoff, values, details) that passes every check."""
+    best = None
+    for l2 in V2_L2_VALUES:
+        values, details = fit_v2(
+            train_set["vectors"], train_set["targets"], rule_weights, l2
+        )
+        scores = [score_vector(values, vector) for vector in validation_set["vectors"]]
+        for cutoff in sorted(set(scores)):
+            if not passes_checks(values, cutoff, rule_ids, checks):
+                continue
+            metrics = binary_metrics(
+                validation_set["targets"], [int(score >= cutoff) for score in scores]
+            )
+            key = (metrics["f1"], metrics["recall"] or 0.0, l2, cutoff)
+            if best is None or key > best[0]:
+                best = (key, metrics, l2, cutoff, values, details)
+    if best is None:
+        raise DataError("No v2 setting passed every linguistic check, so nothing was saved.")
+    return best[1:]
+
+
 def bootstrap_f1(group_numbers, targets, first, second):
     """Return 95% intervals for F1 of first, F1 of second, and first - second.
 
@@ -367,12 +476,12 @@ def make_set(messages, features, rule_ids):
     }
 
 
-def model_path(root):
-    return root / "models" / f"model_{MODEL_VERSION}.json"
+def model_path(root, name=MODEL_VERSION):
+    return root / "models" / f"model_{name}.json"
 
 
-def test_path(root):
-    return root / "models" / f"test_{MODEL_VERSION}.json"
+def test_path(root, name=MODEL_VERSION):
+    return root / "models" / f"test_{name}.json"
 
 
 def load_splits(rows):
@@ -390,8 +499,10 @@ def fingerprints(root, ruleset):
 # --- Train and test ----------------------------------------------------------
 
 
-def train(root, rows, extract=extract_features):
-    if test_path(root).exists():
+def train(
+    root, rows, extract=extract_features, name=MODEL_VERSION, checks=LINGUISTIC_CHECKS
+):
+    if test_path(root, name).exists():
         raise DataError(
             "This version has already been tested, so it cannot be trained again. Use a "
             "new version and a new test set."
@@ -403,24 +514,40 @@ def train(root, rows, extract=extract_features):
 
     # The test split is not analyzed here.
     sets = {}
-    for name in ("train", "validation"):
-        messages = [message for group in splits[name] for message in group]
-        sets[name] = make_set(messages, extract(root, messages), rule_ids)
-    metrics, l2, cutoff, values = choose_model(sets["train"], sets["validation"])
+    for split in ("train", "validation"):
+        messages = [message for group in splits[split] for message in group]
+        sets[split] = make_set(messages, extract(root, messages), rule_ids)
+    extra = {}
+    if name == "v1":
+        metrics, l2, cutoff, values = choose_model(sets["train"], sets["validation"])
+    else:
+        metrics, l2, cutoff, values, details = choose_model_v2(
+            sets["train"],
+            sets["validation"],
+            rule_ids,
+            [rule["weight"] for rule in ruleset["rules"]],
+            checks,
+        )
+        extra = {
+            "scale": details["scale"],
+            "starting_weights": dict(zip(rule_ids, details["centers"], strict=True)),
+            "learned_features": [rule_ids[i] for i in details["learned"]],
+            "linguistic_checks_passed": len(checks),
+        }
     validation = sets["validation"]
     rules = binary_metrics(validation["targets"], validation["rules"])
     tuned, rule_cutoff = best_cutoff(validation["net"], validation["targets"])
 
     split_counts = {}
-    for name, groups in splits.items():
+    for split, groups in splits.items():
         labels = [message["label"] for group in groups for message in group]
-        split_counts[name] = {
+        split_counts[split] = {
             "groups": len(groups),
             "scam": labels.count("smishing"),
             "legit": labels.count("ham"),
         }
     model = {
-        "model_version": MODEL_VERSION,
+        "model_version": name,
         "type": "logistic regression",
         "rules_version": version,
         **fingerprints(root, ruleset),
@@ -441,19 +568,20 @@ def train(root, rows, extract=extract_features):
             "model": metrics,
         },
         "passed_validation": metrics["f1"] > rules["f1"],
+        **extra,
     }
-    write_json(model_path(root), model)
+    write_json(model_path(root, name), model)
     write_report(root, model)
     return model
 
 
-def test(root, rows, extract=extract_features):
-    path = test_path(root)
+def test(root, rows, extract=extract_features, name=MODEL_VERSION):
+    path = test_path(root, name)
     if path.exists():
         raise DataError(f"models/{path.name} already exists. Test results are never replaced.")
-    if not model_path(root).exists():
+    if not model_path(root, name).exists():
         raise DataError("Train the model first.")
-    model = read_json(model_path(root))
+    model = read_json(model_path(root, name))
     ruleset = load_ruleset(root, model["rules_version"])
     for key, value in fingerprints(root, ruleset).items():
         if model[key] != value:
@@ -489,9 +617,9 @@ def test(root, rows, extract=extract_features):
     )
     spam_data = make_set(spam, extract(root, spam), rule_ids) if spam else None
     result = {
-        "model_version": MODEL_VERSION,
+        "model_version": name,
         "model_sha256": hashlib.sha256(
-            model_path(root).read_bytes().replace(b"\r\n", b"\n")
+            model_path(root, name).read_bytes().replace(b"\r\n", b"\n")
         ).hexdigest(),
         "test": results,
         "f1_95_percent_intervals": dict(
@@ -525,6 +653,36 @@ def metrics_rows(results):
             *(results[key][name] for name in ("tp", "fp", "fn", "tn")),
         ]
         for key, label in SYSTEMS.items()
+    ]
+
+
+def v2_notes(model):
+    if "learned_features" not in model:
+        return []
+    learned = model["learned_features"]
+    rows = [
+        [
+            inline_code(rule),
+            f"{model['starting_weights'][rule]:+.3f}",
+            f"{model['weights'][rule]:+.3f}",
+        ]
+        for rule in learned
+    ]
+    return [
+        "This version starts from the rule weights. One rule point equals "
+        f"{model['scale']:.3f} on the model's scale. Only the {len(learned)} features with "
+        f"at least {MIN_MATCHES} training matches could change. The other "
+        f"{len(model['weights']) - len(learned)} kept their rule weights. Risk features "
+        "cannot have negative weights, and protective features cannot have positive "
+        "weights. A weight of 0 means that the feature has no effect.",
+        table(["Feature", "Starting weight", "Learned weight"], rows),
+        f"The chosen setting passed all {model['linguistic_checks_passed']} linguistic "
+        "checks. These checks were also used to choose it, so passing them is not "
+        "independent evidence. The AI chose them after seeing the v1 problems, and "
+        "annotator B has not reviewed them.",
+        "v2 was designed after the v1 validation results were seen, and it uses the same "
+        "validation set. Its validation results may look better than results on new "
+        "messages.",
     ]
 
 
@@ -566,6 +724,7 @@ def write_report(root, model, result=None):
         f"Logistic regression on {len(model['weights'])} linguistic features from rules "
         f"{model['rules_version']}. Each feature is 1 if its rule matched and 0 if it did "
         f"not. The regularization value was {model['l2']:g}.",
+        *v2_notes(model),
         "## Validation results",
         "These results were used to choose the settings and cutoffs, so they may look "
         "better than results on new messages.",
@@ -633,7 +792,7 @@ def write_report(root, model, result=None):
         "explanations.",
     ]
     write_text(
-        root / "models" / f"report_{MODEL_VERSION}.md", "\n\n".join(parts) + "\n"
+        root / "models" / f"report_{model['model_version']}.md", "\n\n".join(parts) + "\n"
     )
 
 
@@ -644,15 +803,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Train or test the learned model.")
     parser.add_argument("command", choices=("train", "test"))
     parser.add_argument("dataset", help="official dataset ZIP file, outside the repository")
+    parser.add_argument("--model", choices=("v1", "v2"), required=True)
     args = parser.parse_args(argv)
     try:
         rows = read_dataset(args.dataset)
         if args.command == "train":
-            model = train(ROOT, rows)
+            model = train(ROOT, rows, name=args.model)
             results = model["validation"]
             print(f"Validation set. Higher F1 than the current rules: {model['passed_validation']}")
         else:
-            results = test(ROOT, rows)["test"]
+            results = test(ROOT, rows, name=args.model)["test"]
             print("Test set")
     except DataError as error:
         print(f"Error: {error}", file=sys.stderr)

@@ -495,14 +495,20 @@ Download `Dataset_5971.zip` from that page, and **keep it outside this repositor
 The script checks its hash. Then run:
 
 ```
-python analysis/train_model.py train "PATH/Dataset_5971.zip"
+python analysis/train_model.py train "PATH/Dataset_5971.zip" --model v2
 ```
 
 **Model v1 is not used on the website.** It had a higher validation F1 than the
 current rules (0.805 and 0.618), but its weights did not make linguistic sense. For
 example, it judged a family term, a new number, and a command together as legit.
-These are validation results, not test results. See the
-[model report](models/report_v1.md) and the
+
+**Model v2 is not used on the website either.** It passed all seven linguistic checks
+used to choose it. Its validation F1 (0.739) was almost the same as the F1 of the rule
+score with a tuned cutoff (0.737). It also had 45 false alarms in 965 legit messages,
+while the current rules had 2. The website still uses the rules.
+
+These are validation results, not test results. See the reports for
+[v1](models/report_v1.md) and [v2](models/report_v2.md), and the
 [machine learning log](logs/2026-11-30-machine-learning.md).
 
 **Do not run the `test` command yet.** It can be used only once for each model

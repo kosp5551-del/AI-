@@ -91,11 +91,61 @@ checked combinations of features, without writing any messages:
 ## 6. Next step
 
 - **AI proposal for v2:** Start from the rule weights, and change them only as much as
-  the data supports. Risk features must not lower the risk, and protective features
-  must not raise it. Features with little data then stay close to their rule weights.
-  This idea came after the v1 validation results, so report it that way. Test the
-  final model once, and then check it on the team's new messages.
+  the data supports. Keep the rule weight of any feature with fewer than 20 training
+  matches. Do not let risk features lower the risk, or protective features raise it.
+  Choose only settings that pass seven linguistic checks.
+- **Human decision:** A asked for v2 without new data.
+- **Human reason:** TODO
+- **When this was decided:** The v2 method was written in the code after the v1
+  validation results were seen, but before any v2 results were seen. The AI chose the
+  seven checks, partly from the v1 problems. B has not reviewed them.
+
+## 7. Model v2
+
+v2 used the same training and validation data as v1. See
+[the v2 report](../models/report_v2.md).
+
+| Validation set | Precision | Recall | F1 | False alarms (of 965 legit) |
+|---|---|---|---|---|
+| Current rules | 0.950 | 0.458 | 0.618 | 2 |
+| Rule score with a tuned cutoff | 0.716 | 0.759 | 0.737 | 25 |
+| Learned model v2 | 0.625 | 0.904 | 0.739 | 45 |
+
+- **v2 passed all seven checks, but learning helped very little.** Its F1 was only
+  0.002 higher than the rule score with a tuned cutoff. The strongest regularization
+  value (100) was chosen, and the five weights that could change stayed close to their
+  rule weights. The other 15 features kept their rule weights.
+- v2 found more scams but had many more false alarms than the current rules.
+- The checks were also used to choose v2, so passing them is not independent evidence.
+  The same validation set was used again, so these results may look better than
+  results on new messages. **They are not test results.**
+- **AI decision:** Do not add v2 to the website, and do not use the test split. v2
+  shows that this dataset has too few examples of many features. Better training data
+  is needed, especially newer scams and official legit notices.
 - **Human decision:** TODO
 
-Not done: the test split, the team's new messages, B's check of 20-30 results, and
-any change to the website.
+**Errors found by tests before v2 was trained:**
+
+1. The training code worked only for feature values of 0 and 1. v2 also uses sums of
+   rule weights, such as 2 and -1. The code now uses the size and sign of each value.
+2. A variable for the model name was reused for the data split name, so training v1
+   ran the v2 method. The tests stopped this before any saved model changed.
+
+After these errors were fixed, retraining v1 gave exactly the same model and report
+as before.
+
+## 8. C's candidate messages
+
+- A shared a message from C about 60 candidate messages. The AI did not open the file,
+  which is on C's computer.
+- **30 legit candidates cannot be used for testing.** They come from the Mendeley
+  dataset that was used to develop v1 and v2. Official legit notices from another
+  source are needed.
+- **30 scam candidates may be used after C checks them.** They come from the dataset
+  for Agarwal et al. (2025), *Fishing for Smishing*. Its public repository has a
+  CC BY 4.0 license. This data was not used for v1 or v2. If other messages from it
+  are used for training, the 30 candidates and similar messages must be left out.
+- **How the candidates were chosen, and whether AI was used:** TODO (C to confirm)
+
+Not done: the test split, a check on the team's new messages, B's check of 20-30
+results, and any change to the website.
