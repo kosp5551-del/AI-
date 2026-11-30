@@ -1,0 +1,470 @@
+{
+  "version": "v1",
+  "status": "draft - not yet reviewed by annotator B",
+  "notes": [
+    "Weights are initial judgments. They were not tuned on any corpus.",
+    "A match shows a linguistic feature. It does not prove that a message is a scam.",
+    "See 'Editing the rules' in README.md before changing this file."
+  ],
+  "categories": {
+    "speech_acts": { "name": "Speech acts" },
+    "persuasion": { "name": "Persuasion strategies" },
+    "style_register": { "name": "Style and register" },
+    "protective": { "name": "Protective features" }
+  },
+  "labels": {
+    "directive": { "name": "Directive", "category": "speech_acts" },
+    "threat": { "name": "Threat", "category": "speech_acts" },
+    "status_claim": { "name": "Status claim", "category": "speech_acts" },
+    "urgency": { "name": "Urgency", "category": "persuasion" },
+    "authority": { "name": "Authority / impersonation", "category": "persuasion" },
+    "fear": { "name": "Fear", "category": "persuasion" },
+    "reward": { "name": "Reward / lure", "category": "persuasion" },
+    "familiarity": { "name": "Familiarity", "category": "persuasion" },
+    "style_register": { "name": "Style and register", "category": "style_register" },
+    "protective": { "name": "Protective feature", "category": "protective" }
+  },
+  "scoring": {
+    "medium": 4,
+    "high": 8,
+    "max_protection": 5
+  },
+  "safe_actions": {
+    "priority": [
+      {
+        "when": ["familiarity"],
+        "action": "Do not reply to the new number. Call the person on the number you already have saved."
+      },
+      {
+        "when": ["STY_LINK_01"],
+        "action": "Do not use the link. Open the organization's official app or type its website address yourself."
+      },
+      {
+        "when": ["reward"],
+        "action": "Do not pay or share details to get the offer. Check it on the organization's official website."
+      },
+      {
+        "when": ["authority", "threat", "status_claim", "fear"],
+        "action": "Contact the organization through its official app or a phone number you find yourself, not one in the message."
+      }
+    ],
+    "by_level": {
+      "Low": "Few warning signs were found, but this does not prove the message is safe. If you are unsure, check through an official channel.",
+      "Medium": "Pause before you act. Check the message with the sender through an official channel.",
+      "High": "Do not reply, pay, or share any details. Check the message with the sender through an official channel.",
+      "Uncertain": "The signals conflict. Do not act on this message until you have checked it through an official channel."
+    }
+  },
+  "rules": [
+    {
+      "id": "SA_DIR_01",
+      "category": "speech_acts",
+      "label": "directive",
+      "linguistic_concept": "Directive speech act: imperative at the start of a clause",
+      "match_type": "imperative",
+      "lexicon": [
+        "verify", "click", "call", "call back", "confirm", "update", "tap", "visit", "reply", "respond",
+        "contact", "text", "message", "pay", "send", "transfer", "claim", "log in", "login", "sign in",
+        "follow", "open", "download", "install", "enter", "submit", "complete", "provide", "review",
+        "check", "track", "schedule", "reschedule", "use", "go to", "act"
+      ],
+      "politeness_markers": ["please", "kindly"],
+      "lead_ins": ["now", "just", "simply", "so", "immediately", "urgently"],
+      "coordinators": ["and", "or", "then"],
+      "complement_starters": [
+        "the", "a", "an", "your", "my", "our", "this", "that", "these", "those", "it", "us", "me",
+        "him", "her", "them", "here", "now", "immediately", "today", "yes", "no", "free", "online",
+        "customer", "support"
+      ],
+      "weight": 2,
+      "explanation": "This command tells you to do something, which can push you to act before you check.",
+      "example": "Verify your account",
+      "counterexample": "Update available"
+    },
+    {
+      "id": "SA_DIR_02",
+      "category": "speech_acts",
+      "label": "directive",
+      "linguistic_concept": "Indirect directive: a request or need statement used to get someone to act",
+      "match_type": "phrase",
+      "patterns": ["{request} {action}", "{request} please {action}"],
+      "slots": {
+        "request": [
+          "can you", "could you", "would you", "will you", "you need to", "you should",
+          "we need you to", "i need you to"
+        ],
+        "action": [
+          "call", "text", "message", "reply", "respond", "contact", "send", "pay", "transfer",
+          "confirm", "verify", "update", "click", "visit", "provide", "help"
+        ]
+      },
+      "weight": 1,
+      "explanation": "This wording asks you to act without using a direct command, so the request can feel less forceful.",
+      "example": "Could you send",
+      "counterexample": "Can you believe it?"
+    },
+    {
+      "id": "SA_THR_01",
+      "category": "speech_acts",
+      "label": "threat",
+      "linguistic_concept": "Threat: conditional commissive with a negative consequence",
+      "match_type": "phrase",
+      "patterns": [
+        "{alternative} {near} {future} {near} {consequence}",
+        "{condition} {gap} {future} {near} {consequence}",
+        "{condition} {gap} {consequence} {near} {future}",
+        "{future} {near} {consequence} {gap} {condition}",
+        "failure to {gap} will result in {near} {consequence}"
+      ],
+      "slots": {
+        "alternative": ["or", "or else", "otherwise"],
+        "condition": [
+          "if you do not", "if you don't", "if you fail to", "unless you", "if no action is taken",
+          "if payment is not received"
+        ],
+        "future": ["will", "shall", "we'll", "you'll", "it'll"],
+        "consequence": [
+          "close", "closed", "closure", "suspend", "suspended", "suspension", "terminate",
+          "terminated", "block", "blocked", "lock", "locked", "restrict", "restricted", "cancel",
+          "cancelled", "canceled", "lose", "lost", "charged", "a fine", "fined", "penalty",
+          "penalties", "prosecuted", "prosecution", "arrested", "legal action", "returned",
+          "late fee", "late fees", "additional fees", "debt collectors"
+        ]
+      },
+      "weight": 3,
+      "explanation": "This links not complying to a bad result, which can pressure you to do what the message says.",
+      "example": "or your account will be closed",
+      "counterexample": "or we will call you tomorrow"
+    },
+    {
+      "id": "SA_STA_01",
+      "category": "speech_acts",
+      "label": "status_claim",
+      "linguistic_concept": "Assertive speech act: claim about the status of an account, payment, or delivery",
+      "match_type": "phrase",
+      "patterns": [
+        "your {words} {be} {status}",
+        "your {words} {be} {adverb} {status}",
+        "your {words} {negative} {outcome}",
+        "your {words} {failed}",
+        "a payment {failed}",
+        "{notice} {near} {unusual} {activity}"
+      ],
+      "slots": {
+        "be": ["has been", "have been", "is", "are", "was", "were"],
+        "adverb": ["temporarily", "permanently", "currently", "now"],
+        "status": [
+          "suspended", "locked", "blocked", "limited", "restricted", "closed", "deactivated",
+          "disabled", "on hold", "held", "declined", "rejected", "compromised", "overdue"
+        ],
+        "negative": ["could not be", "couldn't be", "cannot be", "can't be", "was not", "wasn't"],
+        "outcome": ["delivered", "processed", "completed", "verified"],
+        "failed": ["failed", "has failed"],
+        "notice": ["detected", "noticed", "identified", "found"],
+        "unusual": ["unusual", "suspicious", "unauthorised", "unauthorized"],
+        "activity": [
+          "activity", "login", "log in", "sign in", "transaction", "transactions", "payment",
+          "payments"
+        ]
+      },
+      "weight": 2,
+      "explanation": "This presents a problem as a fact, but the message alone cannot prove that it is true.",
+      "example": "Your account has been suspended",
+      "counterexample": "Your parcel has been delivered"
+    },
+    {
+      "id": "PER_URG_01",
+      "category": "persuasion",
+      "label": "urgency",
+      "linguistic_concept": "Urgency: explicit deadline",
+      "match_type": "phrase",
+      "lexicon": [
+        "by midnight", "before midnight", "by today", "by tonight", "by the end of the day",
+        "by end of day", "expires today", "expires tonight", "ends today", "ends tonight", "due today"
+      ],
+      "patterns": ["{limit} {number} {unit}", "{limit} {number}{unit}"],
+      "slots": {
+        "limit": ["within", "within the next", "in the next", "expires in", "you have"],
+        "unit": [
+          "minutes", "minute", "mins", "min", "hours", "hour", "hrs", "hr", "h", "days", "day"
+        ]
+      },
+      "exceptions": [
+        "arrive within {number} {unit}",
+        "arrives within {number} {unit}",
+        "delivered within {number} {unit}",
+        "we will {word} within {number} {unit}"
+      ],
+      "weight": 2,
+      "explanation": "This deadline gives you less time to check whether the message is real.",
+      "example": "within 24 hours",
+      "counterexample": "arrive within 2 days"
+    },
+    {
+      "id": "PER_URG_02",
+      "category": "persuasion",
+      "label": "urgency",
+      "linguistic_concept": "Urgency: words that create time pressure",
+      "match_type": "phrase",
+      "lexicon": [
+        "immediately", "immediate action", "urgent", "urgently", "today", "right away",
+        "straight away", "as soon as possible", "asap", "act now", "final notice", "final reminder",
+        "final warning", "last chance", "without delay"
+      ],
+      "exceptions": ["expires today", "ends today", "due today", "by today"],
+      "weight": 1,
+      "explanation": "This wording creates time pressure, which can make you act before you think.",
+      "example": "final notice",
+      "counterexample": "See you tomorrow"
+    },
+    {
+      "id": "PER_AUT_01",
+      "category": "persuasion",
+      "label": "authority",
+      "linguistic_concept": "Authority: use of an institution's name or role",
+      "match_type": "phrase",
+      "lexicon": [
+        "bank", "irs", "hmrc", "usps", "royal mail", "social security administration", "medicare",
+        "dvla", "fedex", "dhl", "evri", "paypal", "amazon", "netflix", "hsbc", "barclays", "natwest",
+        "santander", "wells fargo", "citibank", "toll", "toll services", "e-zpass", "ezpass",
+        "sunpass", "fastrak", "fraud department", "fraud team", "security department",
+        "security team", "government"
+      ],
+      "exceptions": ["bank holiday", "toll free", "toll-free"],
+      "weight": 1,
+      "explanation": "This uses an institution's name or role to gain trust, but naming it does not prove who sent the message.",
+      "example": "Royal Mail",
+      "counterexample": "bank holiday"
+    },
+    {
+      "id": "PER_FEAR_01",
+      "category": "persuasion",
+      "label": "fear",
+      "linguistic_concept": "Fear appeal: vocabulary of loss, suspension, legal action, or penalty",
+      "match_type": "phrase",
+      "lexicon": [
+        "suspended", "suspension", "terminated", "termination", "legal action", "court action",
+        "prosecuted", "prosecution", "arrest", "arrested", "warrant", "penalty", "penalties",
+        "a fine", "fined", "late fee", "late fees", "lose access", "lose your",
+        "permanently closed", "permanently deleted", "compromised", "unauthorised", "unauthorized",
+        "suspicious activity", "unusual activity", "debt collection", "debt collectors"
+      ],
+      "exceptions": ["no penalty", "without penalty"],
+      "weight": 1,
+      "explanation": "This makes you think about a loss or punishment, and fear can make it harder to judge the message calmly.",
+      "example": "legal action",
+      "counterexample": "no penalty"
+    },
+    {
+      "id": "PER_REW_01",
+      "category": "persuasion",
+      "label": "reward",
+      "linguistic_concept": "Reward / lure: promise of money, a prize, or another benefit",
+      "match_type": "phrase",
+      "lexicon": [
+        "refund", "refunds", "prize", "prizes", "free", "compensation", "you have won", "you've won",
+        "winner", "reward", "rewards", "cashback", "rebate", "gift card", "voucher", "unclaimed"
+      ],
+      "exceptions": ["feel free", "toll free", "toll-free"],
+      "weight": 2,
+      "explanation": "This offers a benefit, which can distract you from checking who sent the message or what they want.",
+      "example": "claim a refund",
+      "counterexample": "Feel free to ask"
+    },
+    {
+      "id": "PER_FAM_01",
+      "category": "persuasion",
+      "label": "familiarity",
+      "linguistic_concept": "Familiarity: family term used as a form of address",
+      "match_type": "phrase",
+      "patterns": ["{greeting} {family}"],
+      "slots": {
+        "greeting": ["hi", "hello", "hey", "dear"],
+        "family": [
+          "mum", "mom", "mam", "dad", "mummy", "mommy", "daddy", "grandma", "grandad", "grandpa"
+        ]
+      },
+      "weight": 1,
+      "explanation": "This family term suggests a close relationship, but it does not show who sent the message.",
+      "example": "Hi Mum",
+      "counterexample": "Thanks, Mum"
+    },
+    {
+      "id": "PER_FAM_02",
+      "category": "persuasion",
+      "label": "familiarity",
+      "linguistic_concept": "Familiarity: claimed relationship with a changed contact channel",
+      "match_type": "phrase",
+      "lexicon": [
+        "new number", "temporary number", "changed my number", "lost my phone", "broke my phone",
+        "dropped my phone", "phone is broken", "save this number", "text me on this number"
+      ],
+      "weight": 3,
+      "explanation": "This explains why the number is unfamiliar, so you may trust the sender without checking who they are.",
+      "example": "new number",
+      "counterexample": "order number"
+    },
+    {
+      "id": "STY_ADDR_01",
+      "category": "style_register",
+      "label": "style_register",
+      "linguistic_concept": "Generic address: a role is used instead of a personal name",
+      "match_type": "phrase",
+      "patterns": ["{greeting} {role}", "{greeting} {word} {role}"],
+      "slots": {
+        "greeting": ["dear", "hi", "hello", "attention"],
+        "role": [
+          "customer", "user", "client", "member", "account holder", "cardholder", "card holder",
+          "taxpayer", "beneficiary", "sir", "madam", "sir/madam"
+        ]
+      },
+      "weight": 1,
+      "explanation": "This greeting uses a general role instead of your name, so it could be sent to many people.",
+      "example": "Dear customer",
+      "counterexample": "Dear Sarah"
+    },
+    {
+      "id": "STY_FORM_01",
+      "category": "style_register",
+      "label": "style_register",
+      "linguistic_concept": "Formulaic language: fixed phrases from official notices",
+      "match_type": "phrase",
+      "lexicon": [
+        "this is an automated message", "for security reasons", "for your security",
+        "we regret to inform you", "this is to inform you", "please be advised",
+        "please be informed", "important notice", "official notice", "account alert",
+        "security alert"
+      ],
+      "weight": 1,
+      "explanation": "This fixed phrase sounds like an official notice, but anyone can copy that style.",
+      "example": "for security reasons",
+      "counterexample": "for your birthday"
+    },
+    {
+      "id": "STY_2P_01",
+      "category": "style_register",
+      "label": "style_register",
+      "linguistic_concept": "Person deixis: high density of second-person pronouns",
+      "match_type": "density",
+      "lexicon": [
+        "you", "your", "yours", "yourself", "you're", "you'll", "you've", "you'd"
+      ],
+      "min_count": 3,
+      "min_ratio": 0.12,
+      "weight": 1,
+      "explanation": "Frequent use of \"you\" and \"your\" keeps the focus on you, which can make the message feel personally urgent.",
+      "example": "You can check your details when you like",
+      "counterexample": "Thank you for waiting"
+    },
+    {
+      "id": "STY_MOD_01",
+      "category": "style_register",
+      "label": "style_register",
+      "linguistic_concept": "Deontic modality: language of obligation",
+      "match_type": "phrase",
+      "lexicon": ["must", "required", "mandatory", "you have to", "obliged to"],
+      "exceptions": [
+        "no action required", "no action is required", "no payment required",
+        "no payment is required", "not required"
+      ],
+      "weight": 1,
+      "explanation": "This wording presents an action as an obligation, which can make it feel hard to refuse.",
+      "example": "you must",
+      "counterexample": "No action is required"
+    },
+    {
+      "id": "STY_LINK_01",
+      "category": "style_register",
+      "label": "style_register",
+      "linguistic_concept": "Collocation: action verb near a link",
+      "match_type": "phrase",
+      "patterns": ["{action} {near} {link}", "{link} {near} {action}"],
+      "slots": {
+        "action": [
+          "click", "tap", "visit", "follow", "open", "verify", "update", "confirm", "pay", "claim",
+          "track", "log in", "login", "sign in", "check", "go", "schedule", "reschedule", "review",
+          "download", "use", "start"
+        ],
+        "negation": ["do not", "don't", "never"]
+      },
+      "exceptions": ["{negation} {near} {action} {near} {link}"],
+      "weight": 2,
+      "explanation": "This action is tied to a link, which could take you to a fake website.",
+      "example": "Click [link]",
+      "counterexample": "Do not click [link]"
+    },
+    {
+      "id": "PRO_NAME_01",
+      "category": "protective",
+      "label": "protective",
+      "linguistic_concept": "Personalized address: a personal name in the greeting",
+      "match_type": "greeting_name",
+      "lexicon": ["hi", "hello", "hey", "dear", "good morning", "good afternoon", "good evening"],
+      "excluded_names": [
+        "customer", "user", "client", "member", "account", "holder", "cardholder", "taxpayer",
+        "beneficiary", "valued", "sir", "madam", "winner", "friend", "dear", "there", "all", "team",
+        "everyone", "mum", "mom", "mam", "dad", "mummy", "mommy", "daddy", "grandma", "grandad",
+        "grandpa"
+      ],
+      "name_placeholders": ["[name]"],
+      "weight": -1,
+      "explanation": "A personal name slightly lowers the risk, but scammers can also know your name.",
+      "example": "Hi Sarah,",
+      "counterexample": "Hi Mum,"
+    },
+    {
+      "id": "PRO_PWD_01",
+      "category": "protective",
+      "label": "protective",
+      "linguistic_concept": "Negative commissive: promise not to ask for private information",
+      "match_type": "phrase",
+      "patterns": ["{never} ask {near} {secret}"],
+      "slots": {
+        "never": ["will never", "never", "will not", "won't", "do not", "don't"],
+        "secret": [
+          "password", "passwords", "pin", "passcode", "security code", "one-time code",
+          "bank details", "card details"
+        ]
+      },
+      "weight": -2,
+      "explanation": "A promise not to ask for private information lowers the risk, but scammers can copy it.",
+      "example": "We will never ask for your password",
+      "counterexample": "We ask for your password"
+    },
+    {
+      "id": "PRO_APP_01",
+      "category": "protective",
+      "label": "protective",
+      "linguistic_concept": "Independent channel: reference to an official app or known number instead of a link",
+      "match_type": "phrase",
+      "lexicon": ["official app", "number on the back of your card"],
+      "patterns": ["{access} app", "{access} {word} app"],
+      "slots": {
+        "access": [
+          "in the", "in our", "in your", "through the", "through our", "through your", "via the",
+          "via our", "via your", "using the", "using our", "using your", "open the", "open our",
+          "open your"
+        ]
+      },
+      "exceptions": ["download {near} app", "install {near} app"],
+      "unless_terms": ["{link}"],
+      "weight": -2,
+      "explanation": "This points to a channel you can open yourself, so you can check the message without using a link.",
+      "example": "in the official app",
+      "counterexample": "official app [link]"
+    },
+    {
+      "id": "PRO_NOACT_01",
+      "category": "protective",
+      "label": "protective",
+      "linguistic_concept": "No action demanded: no directive, threat, obligation, or link was found",
+      "match_type": "absence",
+      "absent_rules": ["SA_DIR_01", "SA_DIR_02", "SA_THR_01", "STY_MOD_01", "STY_LINK_01"],
+      "unless_terms": ["{link}"],
+      "weight": -1,
+      "explanation": "The rules found no request to act, which slightly lowers the risk, although a later message could ask for something.",
+      "example": "Your parcel has arrived",
+      "counterexample": "Call us"
+    }
+  ]
+}

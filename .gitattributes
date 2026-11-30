@@ -1,0 +1,6 @@
+# Use the same line endings on every computer.
+* text=auto eol=lf
+
+# Keep third-party files exactly as downloaded so their hashes stay valid.
+web/vendor/compromise.js -text
+web/vendor/compromise.LICENSE.txt -text

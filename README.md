@@ -7,7 +7,8 @@ level, highlighted phrases, the linguistic concept behind each highlight, a
 plain-English explanation, and one safe action. Every decision must be traceable
 to an explicit linguistic rule, not a black-box score.
 
-> **Status: M1 (scaffold).** The detector and website are not built yet.
+> **Status: M2 (rule engine).** The rule engine and draft rules work in Node. The
+> website is not built yet, and the rules have not been evaluated on any corpus.
 > See [Milestones](#milestones).
 
 ## Scope and safety
@@ -37,7 +38,7 @@ must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.m
 
 | Path | Contents |
 |---|---|
-| `web/` | Static website; `web/vendor/` will hold the local copy of compromise.js |
+| `web/` | Static website; `web/engine.js` is the rule engine, and `web/vendor/` holds the local copy of compromise.js |
 | `rules/` | Versioned rule files that linguists can edit without touching JavaScript |
 | `data/corpus.csv` | Development corpus (currently placeholders only) |
 | `data/labels/` | Independent human labels, one file per annotator |
@@ -48,6 +49,92 @@ must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.m
 | `docs/` | Codebook and, from M6, the rule table |
 | `logs/` | Short notes on key decisions made with AI |
 | `CHANGELOG.md` | Rule changes with before/after metrics |
+
+## Rule engine
+
+`web/engine.js` reads one rule file and analyzes one message. The result contains
+the risk level, the score, the 10 labels (`0` or `1`), and a list of findings. Each
+finding gives the rule ID, its linguistic concept, its explanation, its weight, and
+the exact text that matched. The same file runs in the browser and in Node, so the
+website and the evaluation scripts use the same logic.
+
+### Run the tests
+
+```
+npm test
+```
+
+This needs Node 20 or later. There is nothing to install.
+
+### How the risk level is calculated
+
+Each rule counts once per message, however many phrases it matches.
+
+- **Risk** is the sum of the weights of the matched risk rules.
+- **Protection** is the sum of the weights of the matched protective rules, up to
+  a maximum of 5.
+- **Net score** = risk - protection.
+
+| Level | Condition |
+|---|---|
+| High | Net score is 8 or more |
+| Medium | Net score is 4 to 7 |
+| Uncertain | Risk is 4 or more, but protection lowers the net score to 1-3 |
+| Low | Everything else |
+
+The weights, thresholds, and protection limit are in `rules/rules_v1.json`. They
+are initial judgments and were not tuned on any data.
+
+### Editing the rules
+
+All linguistic content is in `rules/rules_v1.json`. You do not need to change any
+JavaScript.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique rule ID |
+| `category`, `label` | Category and annotation label from the codebook |
+| `linguistic_concept` | The concept that the rule represents |
+| `match_type` | How the rule matches (see below) |
+| `lexicon` | Words or phrases to find |
+| `patterns` | Phrases with placeholders |
+| `slots` | Word lists for the placeholders used in `patterns` |
+| `exceptions` | Phrases that cancel a match inside them (e.g., "feel free") |
+| `unless_terms` | If one of these appears anywhere, the rule does not apply |
+| `weight` | Points added to the score; protective rules use negative numbers |
+| `explanation` | One plain-English sentence shown on the warning card |
+| `example`, `counterexample` | A short phrase that must match, and one that must not |
+
+Match types:
+
+| `match_type` | Behavior |
+|---|---|
+| `phrase` | Finds the phrases in `lexicon` and `patterns` |
+| `imperative` | Finds a listed verb used as a command at the start of a clause |
+| `density` | Applies when the listed words are frequent (`min_count`, `min_ratio`) |
+| `greeting_name` | Finds a greeting followed by a personal name |
+| `absence` | Applies when none of the rules in `absent_rules` matched |
+
+Placeholders for `patterns`, `exceptions`, and `unless_terms`:
+
+| Placeholder | Matches |
+|---|---|
+| `{link}` | `[link]`, `[url]`, or a web address |
+| `{number}` | Digits or a number word |
+| `{word}` | Exactly one word |
+| `{words}` | One to three words |
+| `{near}` | Up to 4 optional words, within one sentence |
+| `{gap}` | Up to 12 optional words, within one sentence |
+| `{name}` | Any entry of the slot called `name` |
+
+Matching ignores capital letters and only finds whole words.
+
+After every edit, run `npm test`. The tests check that the file is valid, that each
+`example` matches, and that each `counterexample` does not. Error messages name the
+rule that needs attention.
+
+`rules_v1.json` is a draft until annotator B has reviewed it. Once a rule file has
+been used in an evaluation, do not change it; copy it to a new version instead.
 
 ## Data format
 
@@ -98,7 +185,7 @@ Never overwrite a released rule file. Copy it to a new version
 ## Milestones
 
 - [x] M1: Scaffold, README, `.gitignore`
-- [ ] M2: Rule engine, `rules_v1.json`, unit tests
+- [x] M2: Rule engine, `rules_v1.json`, unit tests
 - [ ] M3: Web UI with warning card and mode toggle
 - [ ] M4: Evaluation scripts
 - [ ] M5: LLM comparison (optional)

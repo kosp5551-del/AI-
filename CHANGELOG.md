@@ -5,7 +5,14 @@ rule file, and only report metrics produced by the evaluation scripts.
 
 ## Rule versions
 
-No rule version has been released yet. `rules_v1.json` is planned for M2.
+### rules_v1 (2026-11-30, draft)
+
+- **Status:** first draft, written with AI. Annotator B has not reviewed it yet.
+- **Contents:** 20 rules: 4 speech-act rules, 7 persuasion rules, 5 style and
+  register rules, and 4 protective rules.
+- **Weights and thresholds:** initial judgments. They were not tuned on any data.
+- **Metrics:** none. This version has not been run on the corpus.
+- **Known limitations:** see `logs/2026-11-30-m2-rule-engine.md`.
 
 ## Entry template
 

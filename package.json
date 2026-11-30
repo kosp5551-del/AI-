@@ -1,0 +1,13 @@
+{
+  "name": "phish-lens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A linguistics-based scam text detector",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
