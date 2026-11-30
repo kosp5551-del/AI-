@@ -148,6 +148,37 @@ test("coordinated imperatives are all found", () => {
   ]);
 });
 
+// analysis/build_rules_doc.py explains these steps in docs/rules.md. If this test
+// fails after an engine change, update that explanation too.
+test("the explanations in docs/rules.md match the engine", () => {
+  const cases = [
+    ["Please now verify your details", "SA_DIR_01", ["verify"]],
+    ["To avoid this please verify", "SA_DIR_01", ["verify"]],
+    ["Click here and confirm", "SA_DIR_01", ["Click", "confirm"]],
+    ["We will verify", "SA_DIR_01", []],
+    ["Do not click", "SA_DIR_01", []],
+    ["Update: office hours", "SA_DIR_01", []],
+    ["Click [link]", "SA_DIR_01", ["Click"]],
+    ["Call 0800", "SA_DIR_01", ["Call"]],
+    ["Update available", "SA_DIR_01", []],
+    ["Call charges may apply", "SA_DIR_01", []],
+    ["Respond quickly", "SA_DIR_01", ["Respond"]],
+    ["FINAL NOTICE", "PER_URG_02", ["FINAL NOTICE"]],
+    ["Hi Sarah,", "PRO_NAME_01", ["Hi Sarah"]],
+    ["Hi Sarah\nthanks", "PRO_NAME_01", ["Hi Sarah"]],
+    ["hi sarah,", "PRO_NAME_01", []],
+    ["Say Hi Sarah,", "PRO_NAME_01", []],
+    ["https://example.com/refund", "PER_REW_01", []],
+    ["Feel free to ask", "PER_REW_01", []],
+  ];
+  for (const [text, id, expected] of cases) assert.deepEqual(matchesOf(text, id), expected, text);
+
+  // The document says that the tagger alone gets these two phrases wrong.
+  const firstTags = (text) => nlp(text).json()[0].terms[0].tags;
+  assert.ok(firstTags("Click [link]").includes("Noun"));
+  assert.ok(firstTags("Update available").includes("Imperative"));
+});
+
 test("threats need both a condition and a negative consequence", () => {
   assertFires("SA_THR_01", [
     "or your account will be closed",

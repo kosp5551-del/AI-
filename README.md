@@ -7,9 +7,10 @@ level, highlighted phrases, the linguistic concept behind each highlight, a
 plain-English explanation, and one safe action. Every decision can be traced to an
 explicit linguistic rule, not a black-box score.
 
-> **Status: M4 (evaluation scripts).** The website and evaluation scripts work. The
-> rules are still a draft. There is no real corpus yet, so there are no evaluation
-> results. See [Milestones](#milestones).
+> **Status: M6 (rule document).** The website, evaluation scripts, and
+> [rule document](docs/rules.md) are ready. The optional LLM comparison (M5) has not
+> been built. The rules are still a draft. There is no real corpus yet, so there are
+> no evaluation results. See [Milestones](#milestones).
 
 ## Scope and safety
 
@@ -48,7 +49,7 @@ must confirm them before labeling starts. See [docs/codebook.md](docs/codebook.m
 | `outputs/` | Saved rule-engine results, LLM results, and evaluation reports |
 | `analysis/` | Python evaluation scripts, with Node scripts for the rule engine and website examples |
 | `tests/` | Tests for the engine, website, and evaluation scripts |
-| `docs/` | Codebook and, from M6, the rule table |
+| `docs/` | [Codebook](docs/codebook.md) and [rule document](docs/rules.md) |
 | `logs/` | Short notes on key decisions made with AI |
 | `CHANGELOG.md` | Rule changes with before/after metrics |
 
@@ -111,8 +112,8 @@ rules, the engine, or compromise.js. It does not check for changes in the corpus
 
 ### Change the rule version
 
-Set `rules_version` in `web/config.json` (e.g., `"v2"`), build the examples again,
-and run `npm test`.
+Set `rules_version` in `web/config.json` (e.g., `"v2"`). Then build the examples
+again, run `npm run build:rules-doc`, and run both test commands.
 
 ## Rule engine
 
@@ -172,6 +173,7 @@ JavaScript.
 | `weight` | Points added to the score; protective rules use negative numbers |
 | `explanation` | One plain-English sentence shown on the warning card |
 | `example`, `counterexample` | A short phrase that must match, and one that must not |
+| `reference` (optional) | A source for the concept. Add only sources that a team member has read and checked. |
 
 Match types:
 
@@ -197,9 +199,25 @@ Placeholders for `patterns`, `exceptions`, and `unless_terms`:
 
 Matching ignores capital letters and only finds whole words.
 
-After every edit, run `npm test`. The tests check that the file is valid, that each
-`example` matches, and that each `counterexample` does not. Error messages name the
-rule that needs attention.
+After every edit, including a change to `status`, run:
+
+```
+npm test
+npm run build:rules-doc
+npm run test:analysis
+```
+
+The first command checks that the file is valid, that each `example` matches, and
+that each `counterexample` does not. Error messages name the rule that needs
+attention. The second command rebuilds [docs/rules.md](docs/rules.md) from the rule
+file, so do not edit that document by hand. The third command includes a check that
+the document is up to date. If your computer uses the name `python3`, replace the
+second command with `python3 analysis/build_rules_doc.py`.
+
+`docs/rules.md` describes the rule version set in `web/config.json`.
+
+Add any references before the first evaluation, because the rule file cannot change
+after that.
 
 `rules_v1.json` is a draft until annotator B has reviewed it. After approving it,
 change its `status` to something like `"approved by annotator B (2026-12-05)"`. The
@@ -367,4 +385,4 @@ Never overwrite a released rule file. Copy it to a new version
 - [x] M3: Web UI with warning card and mode toggle
 - [x] M4: Evaluation scripts
 - [ ] M5: LLM comparison (optional)
-- [ ] M6: `docs/rules.md`
+- [x] M6: `docs/rules.md`

@@ -17,6 +17,8 @@ rule file, and only report metrics produced by the evaluation scripts.
   greeting can match without any mention of a new number. These edits do not change
   matching, weights, or risk levels. See
   [the M3 log](logs/2026-11-30-m3-web-ui.md).
+- **Rule document (M6):** [docs/rules.md](docs/rules.md) is created from the rule
+  file. M6 did not change the rules. See [the M6 log](logs/2026-11-30-m6-rules-doc.md).
 - **Known limitations:** see `logs/2026-11-30-m2-rule-engine.md`.
 
 ## Entry template

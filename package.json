@@ -11,6 +11,7 @@
     "start": "python -m http.server 8000 --bind 127.0.0.1",
     "test": "node --test",
     "test:analysis": "python -m unittest discover -s tests",
-    "build:examples": "node analysis/build_examples.js"
+    "build:examples": "node analysis/build_examples.js",
+    "build:rules-doc": "python analysis/build_rules_doc.py"
   }
 }
