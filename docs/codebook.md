@@ -2,9 +2,7 @@
 
 > **Status: AI-drafted, not reviewed by the team.** The AI assistant (Claude)
 > drafted all criteria and the Team decisions below, and B adopted them without
-> changes. The team has not reviewed them. B reports that the instructor said
-> the AI-drafted parts do not need human review. See `logs/` for the full
-> record.
+> changes. The team has not reviewed them. See `logs/` for the full record.
 
 ## Labels
 
