@@ -61,7 +61,10 @@ full scam messages.
   outcome-only forms ("will be suspended", "you will lose access").
 - Exclude: Losing a benefit the reader does not yet have ("the offer expires");
   mark `reward`, and `urgency` if a deadline is given.
-- Difficult cases: TODO
+- Difficult cases: A vague consequence still counts ("further action will be
+  taken"). A condition about a past fact rather than the reader's future
+  action does not count ("if you did not make this request"); mark `fear` if
+  a risk is mentioned.
 
 ### `status_claim`
 
@@ -70,7 +73,9 @@ full scam messages.
 - Include: Any such assertion, whether or not it seems true ("your account has
   been locked", "your order has shipped").
 - Exclude: Claims about the sender's identity; mark `authority` instead.
-- Difficult cases: TODO
+- Difficult cases: A state that is only presupposed counts ("to unlock your
+  account"). A hedged claim counts ("may have been compromised"). Check
+  agreement on presupposed cases after development labeling.
 
 ### `urgency`
 
@@ -79,7 +84,10 @@ full scam messages.
   "now"), and urgency markers ("Urgent:", "Final notice").
 - Exclude: Time information not tied to pressure to act ("your appointment is
   tomorrow").
-- Difficult cases: TODO
+- Difficult cases: Scarcity is not temporal pressure ("only 3 left"); do not
+  mark `urgency`. A past deadline alone ("your payment is overdue") is
+  `status_claim`; mark `urgency` only if the message also presses the reader
+  to act soon.
 
 ### `authority`
 
@@ -88,7 +96,8 @@ full scam messages.
 - Include: Named institutions as the sender, and official trappings without a
   name ("security department", "case number").
 - Exclude: Institutions mentioned in another role ("pay with your card").
-- Difficult cases: TODO
+- Difficult cases: A generic institution noun counts ("your bank", "delivery
+  service"). A sign-off alone counts ("Support Team").
 
 ### `fear`
 
@@ -97,7 +106,8 @@ full scam messages.
 - Include: Any such mention, in any form ("suspicious login detected").
   Conditional structure is not required; that is `threat`.
 - Exclude: General safety advice ("never share your code").
-- Difficult cases: TODO
+- Difficult cases: Negated or reassuring mentions do not count ("no fraud
+  detected", "your account is safe").
 
 ### `reward`
 
@@ -106,7 +116,8 @@ full scam messages.
   pending"), including in legitimate promotions.
 - Exclude: Routine service updates ("your delivery is on its way"); see
   `status_claim`.
-- Difficult cases: TODO
+- Difficult cases: Being chosen counts as an implied gain ("you've been
+  selected"). "Good news" alone does not count.
 
 ### `familiarity`
 
@@ -170,6 +181,8 @@ full scam messages.
   `protective`?
 - Is "another channel the reader finds independently" an acceptable extension
   of "official app"?
+- Should scarcity ("only 3 left") be added to the framework as a persuasion
+  strategy?
 
 Resolved by B (pending team confirmation):
 - Overlapping labels: mark all that apply.
