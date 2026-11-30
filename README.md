@@ -49,6 +49,7 @@ and the [log of codebook questions](logs/2026-11-30-codebook-questions.md).
 | `data/corpus.csv` | Development corpus (currently placeholders only) |
 | `data/labels/` | Independent human labels, one file per annotator |
 | `prompts/` | Versioned prompts for the optional LLM comparison |
+| `models/` | Learned model, its settings, and its report (no message text) |
 | `outputs/` | Saved rule-engine results, LLM results, and evaluation reports |
 | `analysis/` | Python evaluation scripts, with Node scripts for the rule engine and website examples |
 | `tests/` | Tests for the engine, website, and evaluation scripts |
@@ -477,6 +478,35 @@ AI tools**.
 Git ignores the final data files in step 3, but not the final results in `outputs/`.
 The results can contain message text, so agree as a team before you commit them. If
 you publish the final data after the evaluation, add its files with `git add -f`.
+
+## Learned model
+
+> **Current direction:** The team is testing a model that learns how important each
+> linguistic feature is. The full codebook review, the 10-label annotation, human
+> agreement (kappa), and the LLM comparison are paused. The sections about them
+> describe optional tools, not completed work.
+
+`analysis/train_model.py` trains a logistic regression model. Its features are the
+rules: 1 if a rule matched, and 0 if it did not. It does not use a paid service.
+
+The training data is the SMS phishing dataset by Sandhya Mishra (Mendeley Data, V1,
+2022, DOI: [10.17632/f45bkkt8pr.1](https://doi.org/10.17632/f45bkkt8pr.1), CC BY 4.0).
+Download `Dataset_5971.zip` from that page, and **keep it outside this repository**.
+The script checks its hash. Then run:
+
+```
+python analysis/train_model.py train "PATH/Dataset_5971.zip"
+```
+
+**Model v1 is not used on the website.** It had a higher validation F1 than the
+current rules (0.805 and 0.618), but its weights did not make linguistic sense. For
+example, it judged a family term, a new number, and a command together as legit.
+These are validation results, not test results. See the
+[model report](models/report_v1.md) and the
+[machine learning log](logs/2026-11-30-machine-learning.md).
+
+**Do not run the `test` command yet.** It can be used only once for each model
+version, and it should be used only after the team has chosen a final model.
 
 ## LLM comparison
 

@@ -1,0 +1,125 @@
+{
+  "model_version": "v1",
+  "type": "logistic regression",
+  "rules_version": "v1",
+  "rules_sha256": "8c8ff0b485f8fedc1dbc76d45d98af2cbfb49e75cb49a373bdc52e0ae5169d64",
+  "engine_sha256": "87c274cddd596ef49c275cd931ae90cbd7c59846f7b696958881f057c836b395",
+  "dataset": {
+    "name": "SMS PHISHING DATASET FOR MACHINE LEARNING AND PATTERN RECOGNITION",
+    "creator": "Sandhya Mishra",
+    "source": "Mendeley Data, version 1 (2022)",
+    "doi": "10.17632/f45bkkt8pr.1",
+    "license": "CC BY 4.0",
+    "zip_sha256": "9bbf3188fdad81495d8e82825648b9b63b53fc86841a3d26c02629990b233cc3",
+    "counts": {
+      "original": 5971,
+      "different_texts": 5707,
+      "removed_for_different_labels": 37,
+      "ham": 4826,
+      "smishing": 414,
+      "spam": 430
+    }
+  },
+  "split_counts": {
+    "train": {
+      "groups": 2787,
+      "scam": 248,
+      "legit": 2896
+    },
+    "validation": {
+      "groups": 927,
+      "scam": 83,
+      "legit": 965
+    },
+    "test": {
+      "groups": 928,
+      "scam": 83,
+      "legit": 965
+    }
+  },
+  "l2": 0.1,
+  "bias": 0.4151856843738447,
+  "weights": {
+    "SA_DIR_01": -0.5456731323739592,
+    "SA_DIR_02": -3.4268862321244673,
+    "SA_THR_01": 0.0,
+    "SA_STA_01": 4.231914811286546,
+    "PER_URG_01": -0.6606664063345395,
+    "PER_URG_02": 0.9780474919968338,
+    "PER_AUT_01": -0.4839887166532297,
+    "PER_FEAR_01": 1.4547552558805412,
+    "PER_REW_01": 3.794480099650965,
+    "PER_FAM_01": 0.0,
+    "PER_FAM_02": -1.5770806639616926,
+    "STY_ADDR_01": 4.701468092831193,
+    "STY_FORM_01": 0.044972875303604574,
+    "STY_2P_01": -2.4736550576524543,
+    "STY_MOD_01": -2.279079375151396,
+    "STY_LINK_01": 1.2533731656352018,
+    "PRO_NAME_01": -0.7093558970578925,
+    "PRO_PWD_01": 0.0,
+    "PRO_APP_01": 0.0,
+    "PRO_NOACT_01": -4.299738117526366
+  },
+  "training_matches": {
+    "SA_DIR_01": 183,
+    "SA_DIR_02": 9,
+    "SA_THR_01": 0,
+    "SA_STA_01": 4,
+    "PER_URG_01": 8,
+    "PER_URG_02": 134,
+    "PER_AUT_01": 19,
+    "PER_FEAR_01": 7,
+    "PER_REW_01": 125,
+    "PER_FAM_01": 0,
+    "PER_FAM_02": 2,
+    "STY_ADDR_01": 14,
+    "STY_FORM_01": 1,
+    "STY_2P_01": 78,
+    "STY_MOD_01": 18,
+    "STY_LINK_01": 15,
+    "PRO_NAME_01": 8,
+    "PRO_PWD_01": 0,
+    "PRO_APP_01": 0,
+    "PRO_NOACT_01": 2895
+  },
+  "cutoff": -0.068803032279385,
+  "rule_score_cutoff": 2,
+  "validation": {
+    "current_rules": {
+      "tp": 38,
+      "fp": 2,
+      "fn": 45,
+      "tn": 963,
+      "accuracy": 0.9551526717557252,
+      "precision": 0.95,
+      "recall": 0.4578313253012048,
+      "f1": 0.6178861788617886,
+      "false_alarm_rate": 0.002072538860103627,
+      "uncertain": 0
+    },
+    "tuned_rule_score": {
+      "tp": 63,
+      "fp": 25,
+      "fn": 20,
+      "tn": 940,
+      "accuracy": 0.9570610687022901,
+      "precision": 0.7159090909090909,
+      "recall": 0.7590361445783133,
+      "f1": 0.7368421052631579,
+      "false_alarm_rate": 0.025906735751295335
+    },
+    "model": {
+      "tp": 60,
+      "fp": 6,
+      "fn": 23,
+      "tn": 959,
+      "accuracy": 0.9723282442748091,
+      "precision": 0.9090909090909091,
+      "recall": 0.7228915662650602,
+      "f1": 0.8053691275167785,
+      "false_alarm_rate": 0.0062176165803108805
+    }
+  },
+  "passed_validation": true
+}
